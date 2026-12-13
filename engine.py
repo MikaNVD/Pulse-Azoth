@@ -76,7 +76,7 @@ for j,row in enumerate(rows):
         layout.append((k,s,pos,j,w,x,y,hypot(x,y),atan2(y,x)))
         pos+=w
 
-durations={'Q':2.4,'Shift':.95,'E':1.35}
+durations={'Melee':.48,'Primary':.30,'Alternate':.55,'Q':2.4,'Shift':.95,'E':1.35}
 import kit
 kit.configure(heroes)
 def frame(name,cfg,t,level,pressed='',age=99,vivid=100,static=False):
@@ -85,6 +85,29 @@ def frame(name,cfg,t,level,pressed='',age=99,vivid=100,static=False):
     action=pressed in durations and 0<=age<durations[pressed]
     base=bytes.fromhex(cfg['base'][1:])
     if action:
+        if pressed in ('Primary','Alternate','Melee'):
+            u=age/durations[pressed]
+            for k,_,_,_,_,x,y,r,a in layout:
+                if static:
+                    back=colors[1] if k in order_keys and k in cfg['keys'] else colors[0] if k in kit.movement and k in cfg['keys'] else base
+                else:
+                    p=.5+.5*fields[name](x,y,r,a,t)
+                    back=[(v*p+w*(1-p))*(.2+.65*abs(2*p-1)) if level else (w if k in cfg['keys'] else 0) for v,w in zip(*colors)]
+                if pressed=='Melee':
+                    d=x+1.65*y+9-19*u
+                    intensity=exp(-(d/2.1)**2)
+                    color=[v*.58+107 for v in colors[1]]
+                elif pressed=='Primary':
+                    d=x-7+16*u
+                    intensity=exp(-(d/2.8)**2-(y/2.2)**2)
+                    color=colors[0]
+                else:
+                    d=hypot(x-4,y)-12*u
+                    intensity=exp(-(d/1.6)**2)
+                    color=colors[1]
+                weight=intensity*min(1,(1-u)*5)*(.87+.13*fields[name](x,y,r,a,t))
+                out.append([round(max(0,min(255,v*(1-weight)+w*weight))) for v,w in zip(back,color)])
+            return out
         if cfg['swap'] and pressed!='Q':pressed='E' if pressed=='Shift' else 'Shift'
         label,m,n=cfg['kit'][pressed]
         u=age/durations[pressed]

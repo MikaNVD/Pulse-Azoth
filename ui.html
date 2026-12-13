@@ -7,12 +7,13 @@
 <main><header><div><b>ROG Azoth</b><div class="sub" id="device">Preview only</div></div><button id="connect" class="cta">Connect Azoth</button></header>
 <div class="row banner"><div><div class="tag" id="role"></div><h1 id="name"></h1><span id="effect"></span></div><div class="row"><span id="source" class="chip">Manual</span><button id="play">▶  Preview motion</button></div></div>
 <div class="box stage"><div id="board"></div><div class="row"><label><input class="toggle" type="checkbox" id="static"> Static hero theme</label><label id="idlewrap">Keys only at rest <input class="toggle" type="checkbox" id="idle"></label><label>Ability effects <input class="toggle" type="checkbox" id="react"></label></div></div>
-<div class="row line"><button data-test="Shift">Shift &nbsp; Dash</button><button data-test="E">E &nbsp; Ripple</button><button data-test="Q">Q &nbsp; Ultimate</button></div><div class="row line box"><label>Mouse 4 <select id="m4"></select></label><label>Mouse 5 <select id="m5"></select></label><label><input class="toggle" type="checkbox" id="swap"> Swap Shift / E</label></div>
-<div class="sub line" id="hint"></div><div class="grid"><section class="box"><div class="row"><h3>Hero palette</h3><button class="link" id="reset">Reset profile</button></div>
+<div class="row line"><button data-test="Shift">Shift &nbsp; Dash</button><button data-test="E">E &nbsp; Ripple</button><button data-test="Q">Q &nbsp; Ultimate</button></div><div class="row line box"><label><input id="melee" type="checkbox" class="toggle"> Melee (V)</label><label><input id="primary" type="checkbox" class="toggle"> Primary fire</label><label><input id="alternate" type="checkbox" class="toggle"> Alt fire</label></div>
+<div class="row line"><button data-fire="Melee">Test melee</button><button data-fire="Primary">Test primary</button><button data-fire="Alternate">Test alternate</button></div><div class="row line box"><label>Mouse 4 <select id="m4"></select></label><label>Mouse 5 <select id="m5"></select></label><label><input class="toggle" type="checkbox" id="swap"> Swap Shift / E</label></div>
+<div class="sub line" id="hint"></div><div class="grid"><section class="box"><div class="row"><h3>Hero palette</h3><button class="link" id="harmonize">Harmonize</button><button class="link" id="reset">Reset profile</button></div>
 <div class="row line"><label class="pick"><input type="color" id="c0">Movement</label><label class="pick"><input type="color" id="c1">Abilities</label><label class="pick"><input type="color" id="base">Rest</label></div><div class="row line">Brightness <input type="range" min="5" max="100" id="brightness"><span id="bv"></span></div><div class="row line">Speed <input type="range" min="35" max="200" id="speed"><span id="sv"></span></div><div class="row line">Vibrance<input type="range" min="0" max="100" id="vivid"><span id="vv"></span></div></section>
 <section class="box"><div class="row"><h3>Auto-detect</h3><input class="toggle" type="checkbox" id="auto"></div><p id="scan"></p><small id="learned"></small><div class="row line"><button id="learn">Learn portrait</button><button class="link" id="forget">Forget</button></div></section></div>
 <details class="box"><summary>Recognition setup &amp; portrait alignment</summary>
-<p>Optional screen reading has no Blizzard approval or ban guarantee. With auto-detect on, hold Tab in Overwatch for a few seconds. Pulse checks the English hero name on the right. For hands-free switching, teach each portrait once in Practice Range.</p>
+<p>Optional screen reading has no Blizzard approval or ban guarantee. With auto-detect on, hold Tab in Overwatch for a few seconds. Pulse checks the English hero name on the right. Pulse checks visible ability icons and portraits locally, and caches strong repeat matches. To correct a missed skin, use Learn portrait.</p>
 <p>Select a hero, click Learn portrait and return to the game within 6 seconds. Stay alive with the HUD visible and Tab released. The crop should show the whole face icon. Adjust X, Y and size below if needed. Saved heroes keep their original capture coordinates. Learn again to replace an older crop.</p>
 <div class="row"><img id="thumb" alt="HUD crop"><label>X % <input class="num" type="number" step="0.05" id="x"></label><label>Y % <input class="num" type="number" step="0.05" id="y"></label><label>Size % <input class="num" type="number" step="0.05" id="size"></label><button id="apply">Apply</button></div><p>Screen reading starts off each launch. Learning requests a timed capture even when auto-detect is off. Only a grayscale fingerprint is saved. Close Pulse to release lighting.</p></details></main>
 <script>
@@ -32,11 +33,11 @@ function choose(h){
  H=h;let o=R[h];
  $('base').value=o.base
  $('swap').checked=o.swap
- const label=k=>k==='Off'?'Off':k+' / '+o.kit[o.swap&&k!=='Q'?(k==='Shift'?'E':'Shift'):k][0]
+ const label=k=>['Off','Melee'].includes(k)?k:k+' / '+o.kit[o.swap&&k!=='Q'?(k==='Shift'?'E':'Shift'):k][0]
  for(let btn of document.querySelectorAll('[data-test]'))btn.textContent=label(btn.dataset.test)
  for(let [i,id] of ['m4','m5'].entries()){
   let sel=$(id);sel.replaceChildren()
-  for(let k of ['Shift','E','Q','Off'])sel.add(new Option(label(k),k))
+  for(let k of ['Shift','E','Q','Melee','Off'])sel.add(new Option(label(k),k))
   sel.value=o.mouse[i]
  }
  $('hint').textContent='Click keys to change highlights. F stays in the background. '+(['Bastion','Venture'].includes(h)?'E is a spare effect for the secondary-fire ability. ':'')+'Mouse lighting follows your selection without rebinding the game.'
@@ -53,8 +54,8 @@ async function poll(){
  $('play').textContent=st.preview?'Ⅱ  Stop preview':'▶  Preview motion'
  $('auto').checked=st.auto
  $('learn').textContent=st.learning?'Cancel capture':'Learn portrait'
- $('learned').textContent=st.saved.length+' learned  ·  '+(st.saved.includes(H)?H+' saved':'No portrait for '+H)
- $('forget').disabled=!st.saved.includes(H)
+ $('learned').textContent='55 heroes / '+st.saved.length+' custom / '+st.cached.length+' auto-saved'
+ $('forget').disabled=!st.saved.includes(H)&&!st.cached.includes(H)
  if(st.thumb)$('thumb').src='data:image/png;base64,'+st.thumb
  else $('thumb').removeAttribute('src')
  if(st.rgb)st.rgb.forEach((c,i)=>{
@@ -80,6 +81,9 @@ window.addEventListener('pywebviewready',async()=>{
  let el=$(id);el.value=p[id];el.oninput=()=>$(id[0]+'v').textContent=el.value+'%';el.oninput()
  el.onchange=()=>api.act(id,+el.value)}
  $('idle').checked=p.idle
+ for(let id of ['primary','alternate','melee']){$(id).checked=p[id];$(id).onchange=()=>api.act(id,$(id).checked)}
+ for(let btn of document.querySelectorAll('[data-fire]'))btn.onclick=()=>api.act('trigger',btn.dataset.fire)
+ $('harmonize').onclick=()=>edit('harmonize')
  $('static').checked=p.static;$('react').checked=p.react
  $('idlewrap').hidden=p.static
  $('static').onchange=()=>{$('idlewrap').hidden=$('static').checked;api.act('static',$('static').checked)}

@@ -14,7 +14,7 @@ stop=threading.Event()
 cfg=copy.deepcopy(heroes)
 samples={}
 regions={}
-prefs=dict(hero='Winston',brightness=100,speed=100,idle=True,crop=[5.35,88.6,14.4],vivid=100,static=False,react=True)
+prefs=dict(hero='Winston',brightness=100,speed=100,idle=True,crop=[5.35,88.6,14.4],vivid=100,static=False,react=True,primary=True,alternate=True,melee=True)
 if path.exists():
     saved=json.loads(path.read_text())
     prefs.update(saved['prefs'])
@@ -22,6 +22,8 @@ if path.exists():
         if h in cfg:
             for field in ('colors','keys','base','mouse','swap'):
                 if field in v:cfg[h][field]=v[field]
+            old='#'+''.join('%02x'%round(c*.21) for c in bytes.fromhex(heroes[h]['colors'][0][1:]))
+            if cfg[h]['base']==old:cfg[h]['base']=kit.harmony(cfg[h]['colors'])
             if 'base' not in v:
                 cfg[h]['keys']=[k for k in cfg[h]['keys'] if k!='F' and (k!='R' or h not in kit.no_reload) and (k!='E' or h not in ('Bastion','Venture'))]
     samples={k:np.array(v) for k,v in saved['samples'].items() if k in heroes}
@@ -60,14 +62,14 @@ def trigger(k):
     if k in durations:pulse=(k,now())
 def collect(active,prev,h):
     result=[]
-    for k in ('Q','Shift','E','M4','M5'):
+    for k in ('Q','Shift','E','M4','M5','Melee','Primary','Alternate'):
         if k not in active-prev:continue
-        v=cfg[h]['mouse'][int(k[1])-4] if k.startswith('M') else k
+        v=cfg[h]['mouse'][int(k[1])-4] if k in ('M4','M5') else k
         if v in durations and v not in result:result.append(v)
     return result
 def controls():
     prev=set()
-    keys={'Q':81,'Shift':16,'E':69,'M4':5,'M5':6}
+    keys={'Q':81,'Shift':16,'E':69,'M4':5,'M5':6,'Melee':86,'Primary':1,'Alternate':2}
     while not stop.wait(.008):
         try:
             if not game():
@@ -75,8 +77,16 @@ def controls():
                 continue
             active={k for k,v in keys.items() if down(v)}
             hits=collect(active,prev,prefs['hero'])
-            if hits and prefs['react']:
-                if hits[0]!=pulse[0] or now()-pulse[1]>.075:trigger(hits[0])
+            current,stamp=pulse
+            busy=now()-stamp<durations.get(current,0)
+            for k in ('Alternate','Primary'):
+                if k in active and k not in hits and not busy:hits.append(k)
+            for k in hits:
+                if not prefs[k.lower() if k in ('Melee','Primary','Alternate') else 'react']:continue
+                if busy and k in ('Melee','Primary','Alternate') and current in kit.order:continue
+                if busy and current=='Melee' and k in ('Primary','Alternate'):continue
+                if k!=current or now()-stamp>.075:trigger(k)
+                break
             prev=active
         except Exception as e:
             state['scan']='Key input error: '+str(e)[:75]
@@ -114,9 +124,12 @@ def identify(img):
     s,h=scores[0] if scores else (0,None)
     if s<.80 or (len(scores)>1 and s-scores[1][0]<.06):h=None
     return h,s
+detector=None
 def detect():
-    global learn
+    global learn,detector
     screen=mss.MSS() if hasattr(mss,"MSS") else mss.mss()
+    from icons import Detector
+    detector=Detector()
     ocr=None
     candidate=None
     count=0
@@ -165,14 +178,30 @@ def detect():
                                 select(target,'Learned')
                         elif learn:state['scan']='Learning '+learn[0]+' in '+str(int(learn[1]-now())+1)+'s'
                     continue
-                h,s=identify(img)
-                msg=(h or 'Uncertain')+' · '+str(round(s*100))+'% similarity' if samples else 'Hold Tab to read your hero or teach a portrait'
+                _,x,y,w,height=g
+                box=(x+w-int(.49*height),y+int(.80*height),x+w,y+height)
+                if win32gui.GetForegroundWindow()!=g[0]:continue
+                tile=screen.grab(box)
+                if win32gui.GetForegroundWindow()!=g[0]:continue
+                h,s,ranks=detector.tiles(Image.frombytes('RGB',tile.size,tile.rgb))
+                source='Ability icons'
+                if h is None:
+                    h,s=identify(img)
+                    source='Portrait'
+                if h is None:
+                    h,s=detector.portrait(img)
+                    source='Skin match'
+                msg=(h+' / '+source+' / '+str(round(s*100))+'% similarity') if h else 'Waiting for clear icons or portrait'
             if not state['auto'] or not game():continue
-            tag=(h,board)
+            if board:source='Scoreboard'
+            tag=(h,source)
             count=count+1 if tag==candidate else 1
             candidate=tag
             state['scan']=msg
-            if h and count>=2:select(h,'Scoreboard' if board else 'Portrait')
+            if h and count>=2:
+                select(h,source)
+                if source=='Ability icons' and count==4 and ranks[0][2]>.78 and ranks[0][3]>.65 and v is not None:
+                    with lock:detector.remember(h,img)
         except Exception as e:
             state['scan']='Recognition error · '+str(e)[:140]
             stop.wait(1)
@@ -265,7 +294,7 @@ class Api:
     def init(self):
         return dict(roster=cfg,layout=layout,prefs=prefs)
     def poll(self):
-        return dict(state,hero=prefs['hero'],saved=list(samples),learning=bool(learn))
+        return dict(state,hero=prefs['hero'],saved=list(samples),cached=list(detector.extra) if detector else [],learning=bool(learn))
     def act(self,key,v=None):
         global want,learn,until
         with lock:
@@ -284,15 +313,19 @@ class Api:
                 learn=(h,now()+6) if v else None
                 state['scan']='Switch to the game within 6 seconds' if v else 'Capture cancelled'
             elif key=='forget':
+                if detector and h in detector.extra:
+                    detector.extra.pop(h)
+                    detector.cache.write_text(json.dumps(detector.extra))
                 samples.pop(h,None)
                 regions.pop(h,None)
                 state['thumb']=''
             elif key=='crop' and len(v)==3:prefs[key]=[max(1,min(m,float(a))) for m,a in zip((25,99,15),v)]
-            elif key in ('idle','static','react'):
+            elif key in ('idle','static','react','primary','alternate','melee'):
                 prefs[key]=bool(v)
                 if key=='static':state['preview']=False
             elif key=='swap':cfg[h]['swap']=bool(v)
-            elif key=='mouse' and len(v)==2 and all(k in ('Shift','E','Q','Off') for k in v):cfg[h]['mouse']=v
+            elif key=='mouse' and len(v)==2 and all(k in ('Shift','E','Q','Melee','Off') for k in v):cfg[h]['mouse']=v
+            elif key=='harmonize':cfg[h]['base']=kit.harmony(cfg[h]['colors'])
             elif key=='base' and re.fullmatch('#[0-9a-fA-F]{6}',v):cfg[h]['base']=v
             elif key in ('brightness','speed'):prefs[key]=max(1,min(100 if key=='brightness' else 200,int(v)))
             elif key=='reset':cfg[h]=copy.deepcopy(heroes[h])
@@ -309,7 +342,7 @@ rows_joined={x[0] for x in layout}
 if __name__=='__main__':
     try:ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
     except Exception:pass
-    window=webview.create_window('Pulse  /  ROG Azoth 1.3',html=Path('ui.html').read_text(encoding='utf8'),js_api=Api(),width=1150,height=800,min_size=(920,620),background_color='#101217')
+    window=webview.create_window('Pulse  /  ROG Azoth 1.4',html=Path('ui.html').read_text(encoding='utf8'),js_api=Api(),width=1150,height=800,min_size=(920,620),background_color='#101217')
     threads=[threading.Thread(target=f,daemon=True) for f in (run,controls,detect)]
     for thread in threads:thread.start()
     try:webview.start(gui='edgechromium')

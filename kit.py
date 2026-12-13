@@ -69,7 +69,7 @@ def configure(heroes):
         o['keys']=[k for k in o['keys'] if k!='F' and (k!='E' or name not in ('Bastion','Venture')) and (k!='R' or name not in no_reload)]
         o['mouse']=['Shift','E']
         o['swap']=False
-        o['base']='#'+''.join('%02x'%round(c*.21) for c in bytes.fromhex(o['colors'][0][1:]))
+        o['base']=harmony(o['colors'])
         if name=='Sombra':o['role']='Support'
 def mask(m,n,u,x,y,r,a):
     X=x+8;Y=y+3
@@ -136,3 +136,13 @@ def mask(m,n,u,x,y,r,a):
     if m=='music':return band(Y-3-2*sin(x*.8+z*n/2),1.15)
     if m=='wave':return band(y-2*sin(x*.55-z*n*.5),1.2)
     raise ValueError(m)
+
+def harmony(colors):
+    import colorsys
+    def hue(c):return colorsys.rgb_to_hsv(*(v/255 for v in bytes.fromhex(c[1:])))
+    h,s,v=hue(colors[0]);j,a,_=hue(colors[1])
+    if s<.08:h=j
+    # Prefer the complementary split with most separation from both existing hues.
+    wheel=lambda x,y:abs((x-y+.5)%1-.5)
+    k=max([(h+d)%1 for d in (.33,-.33,.23,-.23,.46)],key=lambda x:min(wheel(x,h),wheel(x,j) if a>.1 else 1))
+    return '#'+''.join('%02x'%round(255*c) for c in colorsys.hsv_to_rgb(k,.81,.48))
