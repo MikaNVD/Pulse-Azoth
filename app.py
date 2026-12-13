@@ -1,0 +1,273 @@
+import os,ctypes,threading,time,copy,json,re,base64,io
+from pathlib import Path
+from engine import *
+from PIL import Image
+import mss
+import webview,pythoncom,win32com.client,win32gui,win32api
+from time import monotonic as now
+
+root=Path(os.environ['LOCALAPPDATA'])/'PulseAzoth'
+root.mkdir(exist_ok=True)
+path=root/'profiles.json'
+lock=threading.RLock()
+stop=threading.Event()
+cfg=copy.deepcopy(heroes)
+samples={}
+prefs=dict(hero='Winston',brightness=100,speed=100,idle=True,crop=[7,85,6])
+if path.exists():
+    saved=json.loads(path.read_text())
+    prefs.update(saved['prefs'])
+    for h,v in saved['profiles'].items():
+        if h in cfg:cfg[h].update(colors=v['colors'],keys=v['keys'])
+    samples={k:np.array(v) for k,v in saved['samples'].items() if k in heroes}
+def save():
+    with lock:
+        tmp=path.with_suffix('.tmp')
+        tmp.write_text(json.dumps(dict(prefs=prefs,profiles=cfg,samples={h:v.tolist() for h,v in samples.items()})))
+        tmp.replace(path)
+state=dict(device='Preview only',scan='Screen reading off',connected=False,auto=False,preview=False,source='Manual',thumb='',fps=0)
+want=False
+learn=None
+until=0
+last=0
+pulse=('',0)
+def select(h,source):
+    global until
+    with lock:
+        if h!=prefs['hero'] or source=='Manual':
+            prefs['hero']=h
+            until=now()+2.3
+            save()
+        state['source']=source
+def game():
+    hwnd=win32gui.GetForegroundWindow()
+    if not hwnd or win32gui.GetWindowText(hwnd).strip().lower() not in ('overwatch','overwatch 2'):return
+    _,_,w,h=win32gui.GetClientRect(hwnd)
+    if w<640 or h<360:return
+    x,y=win32gui.ClientToScreen(hwnd,(0,0))
+    return hwnd,x,y,w,h
+def down(key):
+    return bool(win32api.GetAsyncKeyState(key)&0x8000)
+def controls():
+    global last,pulse
+    prev=set()
+    keys={'Shift':16,'Ctrl':17,'Space':32,'Tab':9,'Alt':18,'Caps':20,'Enter':13,'Back':8,'Esc':27,'↑':38,'↓':40,'←':37,'→':39}
+    keys.update({k:ord(k) for k in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'})
+    while not stop.wait(.022):
+        try:
+            if not game():
+                prev=set()
+                continue
+            active={k for k in cfg[prefs['hero']]['keys'] if k in keys and down(keys[k])}
+            if active or down(1) or down(2):last=now()
+            for k in ('Q','Shift','E','Space','R'):
+                if k in active-prev:
+                    pulse=(k,now())
+                    break
+            prev=active
+        except Exception:continue
+def crop(g,board,screen):
+    hwnd,x,y,w,h=g
+    if board:a,b,c,d=.695,.085,.99,.54
+    else:
+        cx,cy,size=prefs['crop']
+        dx=size*h/w/200
+        a,b,c,d=cx/100-dx,cy/100-size/200,cx/100+dx,cy/100+size/200
+    box=(x+int(max(0,a)*w),y+int(max(0,b)*h),x+int(min(1,c)*w),y+int(min(1,d)*h))
+    if hwnd!=win32gui.GetForegroundWindow():return
+    shot=screen.grab(box)
+    img=Image.frombytes('RGB',shot.size,shot.rgb)
+    if hwnd==win32gui.GetForegroundWindow():return img
+def detect():
+    global learn
+    screen=None
+    ocr=None
+    candidate=None
+    count=0
+    while not stop.wait(.25):
+        try:
+            if not state['auto'] and not learn:continue
+            g=game()
+            if not g:
+                state['scan']='Waiting for Overwatch in the foreground'
+                candidate=None
+                count=0
+                continue
+            board=down(9)
+            if board and learn:
+                state['scan']='Release Tab to learn the portrait'
+                continue
+            if board and ocr is None:
+                state['scan']='Loading local OCR · keep Tab held'
+                from rapidocr_onnxruntime import RapidOCR
+                ocr=RapidOCR(intra_op_num_threads=2,inter_op_num_threads=1)
+                continue
+            if screen is None:screen=mss.mss()
+            img=crop(g,board,screen)
+            if img is None:continue
+            if board:
+                lines,_=ocr(np.asarray(img.convert('RGB'))[:,:,::-1].copy(),use_cls=False)
+                h=read_name(lines)
+                msg=h or 'No clear name · try Learn portrait'
+            else:
+                v=feature(img)
+                buf=io.BytesIO()
+                img.resize((96,96)).save(buf,'PNG')
+                state['thumb']=base64.b64encode(buf.getvalue()).decode()
+                if learn:
+                    with lock:
+                        if learn and now()>learn[1]:
+                            target=learn[0]
+                            learn=None
+                            if v is None:
+                                state['scan']='Blank crop · check HUD and display mode'
+                            else:
+                                samples[target]=v
+                                save()
+                                state['scan']='Saved portrait for '+target
+                                select(target,'Learned')
+                        elif learn:state['scan']='Learning '+learn[0]+' in '+str(int(learn[1]-now())+1)+'s'
+                    continue
+                h,s=match(v,samples.copy())
+                msg=(h or 'Uncertain')+' · '+str(round(s*100))+'% similarity' if samples else 'Hold Tab to read your hero or teach a portrait'
+            if not state['auto'] or not game():continue
+            tag=(h,board)
+            count=count+1 if tag==candidate else 1
+            candidate=tag
+            state['scan']=msg
+            if h and count>=2:select(h,'Scoreboard' if board else 'Portrait')
+        except Exception as e:
+            state['scan']='Recognition error · '+str(e)[:140]
+            stop.wait(1)
+class Aura:
+    def __init__(self):
+        self.sdk=win32com.client.Dispatch('aura.sdk.1')
+        self.sdk.SwitchMode()
+        self.devices=self.sdk.Enumerate(0)
+        devices=list(self.devices)
+        self.dev=next((d for d in devices if 'AZOTH' in str(d.Name).upper()),None)
+        if self.dev is None:
+            raise RuntimeError('No Azoth in Aura Sync. Found '+(', '.join(str(d.Name) for d in devices) or 'no devices'))
+        self.led={}
+        for i,(k,s,*_) in enumerate(layout):
+            if s:
+                try:
+                    light=self.dev.Key(s)
+                    if light is not None:self.led[i]=light
+                except Exception:pass
+        if len(self.led)<60 or not set('WASDQE').issubset({layout[i][0] for i in self.led}):
+            raise RuntimeError('Aura did not expose per-key lighting. Try USB and check Aura Sync.')
+        self.old={}
+        for light in self.dev.Lights:light.Color=0
+    def write(self,colors):
+        changed=False
+        for i,l in self.led.items():
+            r,g,b=colors[i]
+            value=r+(g<<8)+(b<<16)
+            if self.old.get(i)!=value:
+                l.Color=value
+                self.old[i]=value
+                changed=True
+        if changed:self.dev.Apply()
+    def close(self):
+        try:self.sdk.ReleaseControl()
+        except Exception:pass
+def run():
+    global want
+    pythoncom.CoInitialize()
+    device=None
+    t=0
+    start=before=now()
+    n=0
+    try:
+        while not stop.is_set():
+            tick=now()
+            try:
+                if want and device is None:
+                    import hid
+                    from wireless import Wireless
+                    state['device']='Connecting...'
+                    if hid.enumerate(0xb05,0x1a85):
+                        device=Wireless()
+                        state.update(connected=True,device='Azoth 2.4 GHz / 81 keys')
+                    else:
+                        device=Aura()
+                        state.update(connected=True,device=str(device.dev.Name)+' / '+str(len(device.led))+' keys')
+                elif not want and device:
+                    device.close()
+                    device=None
+                    state.update(connected=False,device='Preview only')
+                t+=(tick-before)*prefs['speed']/100
+                before=tick
+                level=1 if state['preview'] or not prefs['idle'] or tick<until else max(0,min(1,(last+1.45-tick)*2))
+                h=prefs['hero']
+                k,stamp=pulse
+                rgb=frame(h,cfg[h],t,level,k,tick-stamp)
+                state['rgb']=[[round(v*prefs['brightness']/100) for v in c] for c in rgb]
+                if device:
+                    device.write(state['rgb'])
+                    if isinstance(device,Wireless) and device.mode!='perkey':
+                        device.native((*cfg[h]['colors'],'wave'),'Normal',prefs['brightness'])
+                        state['device']='Azoth 2.4 GHz / basic lighting only'
+                n+=1
+                if tick-start>1:
+                    state['fps']=round(n/(tick-start))
+                    n=0
+                    start=tick
+            except Exception as e:
+                if device:device.close()
+                device=None
+                want=False
+                state.update(connected=False,device='Connection failed · '+str(e)[:180])
+            stop.wait(max(.002,1/30-(now()-tick)))
+    finally:
+        if device:device.close()
+        device=None
+        pythoncom.CoUninitialize()
+class Api:
+    def init(self):
+        return dict(roster=cfg,layout=layout,prefs=prefs)
+    def poll(self):
+        return dict(state,hero=prefs['hero'],saved=list(samples),learning=bool(learn))
+    def act(self,key,v=None):
+        global want,learn,until
+        with lock:
+            h=prefs['hero']
+            if key=='hero' and v in heroes:
+                learn=None
+                select(v,'Manual')
+            elif key=='connect':want=bool(v)
+            elif key=='preview':state['preview']=bool(v)
+            elif key=='auto':
+                state.update(auto=bool(v),scan='Looking for game…' if v else 'Screen reading off',thumb='')
+                learn=None
+            elif key=='learn':
+                learn=(h,now()+6) if v else None
+                state['scan']='Switch to the game within 6 seconds' if v else 'Capture cancelled'
+            elif key=='forget':
+                samples.pop(h,None)
+                state['thumb']=''
+            elif key=='crop' and len(v)==3:prefs[key]=[max(1,min(m,float(a))) for m,a in zip((25,99,15),v)]
+            elif key=='idle':prefs[key]=bool(v)
+            elif key in ('brightness','speed'):prefs[key]=max(1,min(100 if key=='brightness' else 200,int(v)))
+            elif key=='reset':cfg[h]=copy.deepcopy(heroes[h])
+            elif key=='keys' and v in rows_joined:
+                keys=cfg[h]['keys']
+                if v in keys:keys.remove(v)
+                else:keys.append(v)
+            elif key=='colors' and len(v)==2 and all(re.fullmatch('#[0-9a-fA-F]{6}',c) for c in v):
+                cfg[h]['colors']=v
+                until=now()+2
+            save()
+            return cfg[h]
+rows_joined={x[0] for x in layout}
+if __name__=='__main__':
+    try:ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
+    except Exception:pass
+    window=webview.create_window('Pulse  /  ROG Azoth 1.1',html=Path('ui.html').read_text(encoding='utf8'),js_api=Api(),width=1150,height=800,min_size=(920,620),background_color='#101217')
+    threads=[threading.Thread(target=f,daemon=True) for f in (run,controls,detect)]
+    for thread in threads:thread.start()
+    try:webview.start(gui='edgechromium')
+    finally:
+        stop.set()
+        threads[0].join(3)

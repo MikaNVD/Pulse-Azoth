@@ -1,0 +1,10 @@
+pywebview>=5.4,<7
+pywin32>=308
+numpy==1.26.4
+Pillow>=11,<14
+mss>=10,<11
+opencv-python==4.11.0.86
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.20.1
+
+hidapi==0.16.0

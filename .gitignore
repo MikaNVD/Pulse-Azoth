@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.original
+*.log
+profiles*.json
+skins*.json
+refs/
+assets/
+backup-*/
+*.zip
+.env*
+.vscode/
+.idea/
