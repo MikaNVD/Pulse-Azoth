@@ -18,7 +18,9 @@
 <p>Add a keyboard or mouse button to trigger an effect. Click an assigned button to remove it. Changes save for this hero only and leave Overwatch controls unchanged.</p>
 <div id="bindlist"></div></div><div id="feedback" aria-live="polite"></div></section>
 <dialog id="bindingdialog"><h3 id="question"></h3><p id="explain"></p><div class="row"><button id="cancel">Cancel</button><button class="cta" id="approve">Confirm</button></div></dialog>
-<section id="lighting"><div class="box stage"><div id="board"></div><div class="row"><label><input class="toggle" type="checkbox" id="static"> Static hero theme</label><label id="idlewrap">Keys only at rest <input class="toggle" type="checkbox" id="idle"></label><label>Ability effects <input class="toggle" type="checkbox" id="react"></label></div></div>
+<section id="lighting"><details class="box" style="margin:0 0 15px"><summary>Connection and layout</summary>
+<div class="row line"><select id="backend" style="max-width:320px"><option value="auto">Auto / original Azoth</option><option value="receiver">Azoth 2.4 GHz</option><option value="usb">Azoth USB (experimental)</option><option value="xusb">Azoth X USB (experimental)</option><option value="xrf">Azoth X receiver (experimental)</option><option value="aura">ASUS Aura SDK</option></select>
+<label><input id="iso" type="checkbox"> ISO layout (experimental)</label></div><p>Disconnect and reconnect after changing these settings. The preview shows the ANSI layout.</p></details><div class="box stage"><div id="board"></div><div class="row"><label><input class="toggle" type="checkbox" id="static"> Static hero theme</label><label id="idlewrap">Keys only at rest <input class="toggle" type="checkbox" id="idle"></label><label>Ability effects <input class="toggle" type="checkbox" id="react"></label></div></div>
 <div class="row line"><button data-test="Shift">Shift &nbsp; Dash</button><button data-test="E">E &nbsp; Ripple</button><button data-test="Q">Q &nbsp; Ultimate</button></div><div class="row line box"><label><input id="melee" type="checkbox" class="toggle"> Melee</label><label><input id="primary" type="checkbox" class="toggle"> Primary fire</label><label><input id="alternate" type="checkbox" class="toggle"> Alt fire</label></div>
 <div class="row line"><button data-fire="Melee">Test melee</button><button data-fire="Primary">Test primary</button><button data-fire="Alternate">Test alternate</button></div><div class="sub line" id="hint"></div><div class="grid"><section class="box"><div class="row"><h3>Hero palette</h3><button class="link" id="harmonize">Harmonize</button><button class="link" id="reset">Reset profile</button></div>
 <div class="row line"><label class="pick"><input type="color" id="c0">Movement</label><label class="pick"><input type="color" id="c1">Abilities</label><label class="pick"><input type="color" id="base">Rest</label></div><div class="row line">Brightness <input type="range" min="5" max="100" id="brightness"><span id="bv"></span></div><div class="row line">Speed <input type="range" min="35" max="200" id="speed"><span id="sv"></span></div><div class="row line">Vibrance<input type="range" min="0" max="100" id="vivid"><span id="vv"></span></div></section>
@@ -155,6 +157,9 @@ window.addEventListener('pywebviewready',async()=>{
  for(let id of ['brightness','speed','vivid']){
  let el=$(id);el.value=p[id];el.oninput=()=>$(id[0]+'v').textContent=el.value+'%';el.oninput()
  el.onchange=()=>api.act(id,+el.value)}
+ $('backend').value=p.backend;$('iso').checked=p.iso
+ $('backend').onchange=()=>api.act('backend',$('backend').value)
+ $('iso').onchange=()=>api.act('iso',$('iso').checked)
  $('idle').checked=p.idle
  for(let id of ['primary','alternate','melee']){$(id).checked=p[id];$(id).onchange=()=>api.act(id,$(id).checked)}
  for(let btn of document.querySelectorAll('[data-fire]'))btn.onclick=()=>api.act('trigger',btn.dataset.fire)

@@ -1,6 +1,7 @@
 import os,ctypes,threading,time,copy,json,re,base64,io
 from pathlib import Path
 from engine import *
+os.chdir(Path(__file__).resolve().parent)
 from PIL import Image
 import mss
 import webview,pythoncom,win32com.client,win32gui,win32api
@@ -14,7 +15,7 @@ stop=threading.Event()
 cfg=copy.deepcopy(heroes)
 samples={}
 regions={}
-prefs=dict(hero='Winston',brightness=100,speed=100,idle=True,crop=[5.35,88.6,14.4],vivid=100,static=False,react=True,primary=True,alternate=True,melee=True)
+prefs=dict(hero='Winston',brightness=100,speed=100,idle=True,crop=[5.35,88.6,14.4],vivid=100,backend="auto",iso=False,static=False,react=True,primary=True,alternate=True,melee=True)
 if path.exists():
     saved=json.loads(path.read_text())
     prefs.update(saved['prefs'])
@@ -275,13 +276,16 @@ def run():
             try:
                 if want and device is None:
                     import hid
-                    from wireless import Wireless
+                    from wireless import Wireless,discover
                     state['device']='Connecting...'
-                    if hid.enumerate(0xb05,0x1a85):
-                        device=Wireless()
-                        state.update(connected=True,device='Azoth 2.4 GHz / 81 keys')
+                    selection=discover(prefs['backend']) if prefs['backend']!='aura' else None
+                    if selection:
+                        device=Wireless(selection,prefs['iso'])
+                        state.update(connected=True,device=device.label)
                     else:
-                        device=Aura()
+                        if prefs['backend'] not in ('auto','aura'):raise RuntimeError('Selected device unavailable. Check cable or receiver.')
+                        try:device=Aura()
+                        except pythoncom.com_error:raise RuntimeError('No supported Azoth found. Wake the keyboard or check Aura Sync.')
                         state.update(connected=True,device=str(device.dev.Name)+' / '+str(len(device.led))+' keys')
                 elif not want and device:
                     device.close()
@@ -297,7 +301,7 @@ def run():
                 if device:
                     device.write(output)
                     if isinstance(device,Wireless):
-                        state['device']=f"Azoth 2.4 GHz / 81 keys / {state['fps']} fps / {device.retries} retries"
+                        state['device']=f"{device.label} / {82 if device.iso else 81} keys / {state['fps']} fps / {device.retries} retries"
                 state['rgb']=output
                 n+=1
                 if tick-start>1:
@@ -331,6 +335,8 @@ class Api:
             if key=='hero' and v in heroes:
                 learn=None
                 select(v,'Manual')
+            elif key=='backend' and v in ('auto','usb','receiver','xusb','xrf','aura'):prefs[key]=v
+            elif key=='iso':prefs[key]=bool(v)
             elif key=='connect':want=bool(v)
             elif key=='trigger':trigger(v)
             elif key=='vivid':prefs[key]=max(0,min(100,int(v)))
@@ -375,7 +381,7 @@ rows_joined={x[0] for x in layout}
 if __name__=='__main__':
     try:ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
     except Exception:pass
-    window=webview.create_window('Pulse  /  ROG Azoth 1.5',html=Path('ui.html').read_text(encoding='utf8'),js_api=Api(),width=1150,height=800,min_size=(920,620),background_color='#101217')
+    window=webview.create_window('Pulse  /  ROG Azoth 1.6',html=Path('ui.html').read_text(encoding='utf8'),js_api=Api(),width=1150,height=800,min_size=(920,620),background_color='#101217')
     threads=[threading.Thread(target=f,daemon=True) for f in (run,controls,detect)]
     for thread in threads:thread.start()
     try:webview.start(gui='edgechromium')

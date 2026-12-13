@@ -17,7 +17,9 @@ def face(a):
     v=cv2.resize(a,(32,32),interpolation=cv2.INTER_AREA).astype(np.float32)
     return vector(v[5:26,9:23])
 def build():
-    root=Path.home()/'OverwatchRGB'
+    # Offline maintainer utility only. Normal installations load the bundled descriptors.
+    # No player captures or personal skin vectors belong in this training set.
+    root=Path('reference-data')
     roster=json.loads((root/'roster.json').read_text(encoding='utf8'))
     tile=[];keys=[];facekeys=[];faces=[]
     for row in roster:
@@ -86,6 +88,7 @@ class Detector:
                     for cut in (142,201):
                         z=shape((patch<cut).astype('uint8')*255)
                         if z is not None:crops.append(z);centers.append(cx)
+        # Keep the last hero when there is no clear tile or two heroes score similarly.
         if not crops:return None,0,[]
         scores=cv2.gemm(np.array(crops),self.tile,1,None,0,flags=cv2.GEMM_2_T)
         peaks={}

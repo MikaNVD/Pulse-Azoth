@@ -25,7 +25,7 @@ goto deps
 :deps
 .venv\Scripts\python.exe -m pip install -r requirements.txt || goto fail
 .venv\Scripts\python.exe test.py || goto fail
-.venv\Scripts\python.exe -c "import app, mss, rapidocr_onnxruntime" || goto fail
+.venv\Scripts\python.exe -c "import app, mss, rapidocr_onnxruntime, hid, icons" || goto fail
 echo ready>.venv\ready
 :launch
 .venv\Scripts\python.exe app.py
@@ -36,6 +36,6 @@ echo Install Python 3.12 x64 with the Python launcher from python.org and reopen
 pause
 exit /b 1
 :fail
-echo Setup or launch failed. Check the message above and see README.txt.
+echo Setup or launch failed. Check the message above and see README.md.
 pause
 exit /b 1
