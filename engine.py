@@ -39,7 +39,7 @@ add('Pharah','Damage','236bff ffcd23','Rocket ascent','r',lambda x,y,r,a,t: sin(
 add('Reaper','Damage','ff153f 9739ff','Wraith','',lambda x,y,r,a,t: cos(r+3*sin(a*2+t*3)+2*t))
 add('Sojourn','Damage','ff3058 61f9ff','Rail discharge','r',lambda x,y,r,a,t: cos(x*.8-10*t+4*abs(y)))
 add('Soldier: 76','Damage','3775ff ff343f','Visor scan','r',lambda x,y,r,a,t: cos(.8*x-5*sin(t*2)))
-add('Sombra','Damage','b535ff 25ffe0','Glitch grid','r',lambda x,y,r,a,t: sin(4*x+7*y+int(7*t)*sin(x+y)))
+add('Sombra','Damage','b535ff 25ffe0','Glitch grid','r',lambda x,y,r,a,t: sin(4*x+7*y+int(11*t)*sin(x+y)))
 add('Symmetra','Damage','00edff ffd989','Photon lattice','r',lambda x,y,r,a,t: cos(2*x+t*3)*cos(y*2-3*t)*1.6)
 add('Sierra','Damage','ff843b 67eaff','Drone sweep','r',lambda x,y,r,a,t: cos(x+sin(y+t*3)*2+t*5))
 add('Shion','Damage','ff2560 845aff','Tiger stripes','r',lambda x,y,r,a,t: sin(2.4*x+sin(y*.8)*3+t*6))
@@ -75,21 +75,34 @@ for j,row in enumerate(rows):
         y=j-2.5
         layout.append((k,s,pos,j,w,x,y,hypot(x,y),atan2(y,x)))
         pos+=w
-def frame(name,cfg,t,level,pressed='',age=99):
+
+durations={'Q':2.4,'Shift':.95,'E':1.35}
+def frame(name,cfg,t,level,pressed='',age=99,vivid=100):
     colors=[bytes.fromhex(c[1:]) for c in cfg['colors']]
     out=[]
+    action=pressed in durations and 0<=age<durations[pressed]
+    if action:
+        u=age/durations[pressed]
+        level=max(level,min(1,(1-u)*5))
     for k,_,_,_,_,x,y,r,a in layout:
-        f=fields[name](x,y,r,a,t)
-        mix=max(0,min(1,.5+.74*f))
-        power=level*(.22+.78*min(1,abs(f)**1.5))
+        f=fields[name](x,y,r,a,t+(age*.7 if action else 0))
+        mix=max(0,min(1,.5+1.7*f))
+        power=level*(.32+.68*min(1,abs(f)*1.23))
         if k in cfg['keys']:
-            power=max(power,.8+.19*sin(3*t+x*.3))
+            power=max(power,1-.24*level)
             if level<.3:mix=0 if k in ('W','A','S','D','Space') else 1
-        pulse=0
-        if age<1:
-            d={'Q':r,'Shift':x+8,'E':abs(x),'Space':3-y,'R':8-x}.get(pressed,99)
-            pulse=exp(-((d-age*(17 if pressed in ('Shift','R') else 10))/1.25)**2)*(1-age)
-        out.append([round(min(255,((1-mix)*u+mix*v)*power+205*pulse)) for u,v in zip(*colors)])
+        edge=0
+        if action:
+            if pressed=='Shift':d=x+8-18*u
+            elif pressed=='E':d=hypot(x+4,y+.5)-13*u
+            else:d=(r-20*u+.6*f+4.5)%9-4.5
+            edge=exp(-(d/1.35)**2)*min(1,(1-u)*6)
+            mix=mix*(1-edge)+edge*(0 if pressed=='Shift' else 1)
+            power=max(power,edge)
+        rgb=[(1-mix)*a0+mix*a1 for a0,a1 in zip(*colors)]
+        peak=max(rgb) or 1
+        gain=1+(255/peak-1)*vivid/100
+        out.append([round(min(255,power*((v/peak)**(1+.45*vivid/100)*peak*gain*(1-.18*edge)+255*.18*edge))) for v in rgb])
     return out
 def norm(s):
     return ''.join(c for c in unicodedata.normalize('NFKD',s.upper()) if c.isascii() and c.isalnum())

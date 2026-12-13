@@ -13,20 +13,23 @@ lock=threading.RLock()
 stop=threading.Event()
 cfg=copy.deepcopy(heroes)
 samples={}
-prefs=dict(hero='Winston',brightness=100,speed=100,idle=True,crop=[7,85,6])
+regions={}
+prefs=dict(hero='Winston',brightness=100,speed=100,idle=True,crop=[5.35,88.6,14.4],vivid=100)
 if path.exists():
     saved=json.loads(path.read_text())
     prefs.update(saved['prefs'])
     for h,v in saved['profiles'].items():
         if h in cfg:cfg[h].update(colors=v['colors'],keys=v['keys'])
     samples={k:np.array(v) for k,v in saved['samples'].items() if k in heroes}
+    regions=saved.get('regions',{h:[7,85,6] for h in samples})
+    if 'regions' not in saved:prefs['crop']=[5.35,88.6,14.4]
 def save():
     with lock:
         tmp=path.with_suffix('.tmp')
-        tmp.write_text(json.dumps(dict(prefs=prefs,profiles=cfg,samples={h:v.tolist() for h,v in samples.items()})))
+        tmp.write_text(json.dumps(dict(prefs=prefs,regions=regions,profiles=cfg,samples={h:v.tolist() for h,v in samples.items()})))
         tmp.replace(path)
 state=dict(device='Preview only',scan='Screen reading off',connected=False,auto=False,preview=False,source='Manual',thumb='',fps=0)
-want=False
+want='--connect' in __import__('sys').argv
 learn=None
 until=0
 last=0
@@ -48,29 +51,31 @@ def game():
     return hwnd,x,y,w,h
 def down(key):
     return bool(win32api.GetAsyncKeyState(key)&0x8000)
+def trigger(k):
+    global pulse
+    if k in durations:pulse=(k,now())
 def controls():
-    global last,pulse
     prev=set()
-    keys={'Shift':16,'Ctrl':17,'Space':32,'Tab':9,'Alt':18,'Caps':20,'Enter':13,'Back':8,'Esc':27,'↑':38,'↓':40,'←':37,'→':39}
-    keys.update({k:ord(k) for k in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'})
-    while not stop.wait(.022):
+    keys={'Q':81,'Shift':16,'E':69}
+    while not stop.wait(.012):
         try:
             if not game():
                 prev=set()
                 continue
-            active={k for k in cfg[prefs['hero']]['keys'] if k in keys and down(keys[k])}
-            if active or down(1) or down(2):last=now()
-            for k in ('Q','Shift','E','Space','R'):
+            active={k for k,v in keys.items() if down(v)}
+            for k in keys:
                 if k in active-prev:
-                    pulse=(k,now())
+                    trigger(k)
                     break
             prev=active
-        except Exception:continue
-def crop(g,board,screen):
+        except Exception as e:
+            state['scan']='Key input error: '+str(e)[:75]
+            stop.wait(1)
+def crop(g,board,screen,region=None):
     hwnd,x,y,w,h=g
     if board:a,b,c,d=.695,.085,.99,.54
     else:
-        cx,cy,size=prefs['crop']
+        cx,cy,size=region or prefs['crop']
         dx=size*h/w/200
         a,b,c,d=cx/100-dx,cy/100-size/200,cx/100+dx,cy/100+size/200
     box=(x+int(max(0,a)*w),y+int(max(0,b)*h),x+int(min(1,c)*w),y+int(min(1,d)*h))
@@ -78,9 +83,30 @@ def crop(g,board,screen):
     shot=screen.grab(box)
     img=Image.frombytes('RGB',shot.size,shot.rgb)
     if hwnd==win32gui.GetForegroundWindow():return img
+def identify(img):
+    import cv2
+    with lock:bank=[(key,w,tuple(regions[key])) for key,w in samples.items()]
+    gray=np.array(img.convert('L').resize((88,88),Image.Resampling.BILINEAR),dtype=np.float32)
+    if gray.std()<12:return None,0
+    scores=[]
+    for key,w,region in bank:
+        if region==(7,85,6):
+            area=gray[8:73,24:87]
+            sizes=(29,31,33,35,37,39,41)
+        else:
+            area=cv2.copyMakeBorder(gray,7,7,7,7,cv2.BORDER_REPLICATE)
+            size=round(88*region[2]/prefs['crop'][2])
+            sizes=[d for d in (size-6,size-3,size,size+3) if 14<=d<=102]
+        t=w.reshape(32,32).astype(np.float32)
+        score=max((cv2.minMaxLoc(cv2.matchTemplate(area,cv2.resize(t,(d,d)),cv2.TM_CCOEFF_NORMED))[1] for d in sizes),default=0)
+        scores.append((score,key))
+    scores.sort(reverse=True)
+    s,h=scores[0] if scores else (0,None)
+    if s<.80 or (len(scores)>1 and s-scores[1][0]<.06):h=None
+    return h,s
 def detect():
     global learn
-    screen=None
+    screen=mss.MSS() if hasattr(mss,"MSS") else mss.mss()
     ocr=None
     candidate=None
     count=0
@@ -102,7 +128,7 @@ def detect():
                 from rapidocr_onnxruntime import RapidOCR
                 ocr=RapidOCR(intra_op_num_threads=2,inter_op_num_threads=1)
                 continue
-            if screen is None:screen=mss.mss()
+            if screen is None:screen=mss.MSS() if hasattr(mss,"MSS") else mss.mss()
             img=crop(g,board,screen)
             if img is None:continue
             if board:
@@ -112,7 +138,7 @@ def detect():
             else:
                 v=feature(img)
                 buf=io.BytesIO()
-                img.resize((96,96)).save(buf,'PNG')
+                img.resize((180,180)).save(buf,'PNG')
                 state['thumb']=base64.b64encode(buf.getvalue()).decode()
                 if learn:
                     with lock:
@@ -123,12 +149,13 @@ def detect():
                                 state['scan']='Blank crop · check HUD and display mode'
                             else:
                                 samples[target]=v
+                                regions[target]=list(prefs['crop'])
                                 save()
                                 state['scan']='Saved portrait for '+target
                                 select(target,'Learned')
                         elif learn:state['scan']='Learning '+learn[0]+' in '+str(int(learn[1]-now())+1)+'s'
                     continue
-                h,s=match(v,samples.copy())
+                h,s=identify(img)
                 msg=(h or 'Uncertain')+' · '+str(round(s*100))+'% similarity' if samples else 'Hold Tab to read your hero or teach a portrait'
             if not state['auto'] or not game():continue
             tag=(h,board)
@@ -199,16 +226,16 @@ def run():
                     state.update(connected=False,device='Preview only')
                 t+=(tick-before)*prefs['speed']/100
                 before=tick
-                level=1 if state['preview'] or not prefs['idle'] or tick<until else max(0,min(1,(last+1.45-tick)*2))
+                level=1 if state['preview'] or not prefs['idle'] or tick<until else 0
                 h=prefs['hero']
                 k,stamp=pulse
-                rgb=frame(h,cfg[h],t,level,k,tick-stamp)
-                state['rgb']=[[round(v*prefs['brightness']/100) for v in c] for c in rgb]
+                rgb=frame(h,cfg[h],t,level,k,tick-stamp,prefs['vivid'])
+                output=[[round(v*prefs['brightness']/100) for v in c] for c in rgb]
                 if device:
-                    device.write(state['rgb'])
-                    if isinstance(device,Wireless) and device.mode!='perkey':
-                        device.native((*cfg[h]['colors'],'wave'),'Normal',prefs['brightness'])
-                        state['device']='Azoth 2.4 GHz / basic lighting only'
+                    device.write(output)
+                    if isinstance(device,Wireless):
+                        state['device']=f"Azoth 2.4 GHz / 81 keys / {state['fps']} fps / {device.retries} retries"
+                state['rgb']=output
                 n+=1
                 if tick-start>1:
                     state['fps']=round(n/(tick-start))
@@ -237,6 +264,8 @@ class Api:
                 learn=None
                 select(v,'Manual')
             elif key=='connect':want=bool(v)
+            elif key=='trigger':trigger(v)
+            elif key=='vivid':prefs[key]=max(0,min(100,int(v)))
             elif key=='preview':state['preview']=bool(v)
             elif key=='auto':
                 state.update(auto=bool(v),scan='Looking for game…' if v else 'Screen reading off',thumb='')
@@ -246,6 +275,7 @@ class Api:
                 state['scan']='Switch to the game within 6 seconds' if v else 'Capture cancelled'
             elif key=='forget':
                 samples.pop(h,None)
+                regions.pop(h,None)
                 state['thumb']=''
             elif key=='crop' and len(v)==3:prefs[key]=[max(1,min(m,float(a))) for m,a in zip((25,99,15),v)]
             elif key=='idle':prefs[key]=bool(v)
@@ -264,7 +294,7 @@ rows_joined={x[0] for x in layout}
 if __name__=='__main__':
     try:ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
     except Exception:pass
-    window=webview.create_window('Pulse  /  ROG Azoth 1.1',html=Path('ui.html').read_text(encoding='utf8'),js_api=Api(),width=1150,height=800,min_size=(920,620),background_color='#101217')
+    window=webview.create_window('Pulse  /  ROG Azoth 1.2',html=Path('ui.html').read_text(encoding='utf8'),js_api=Api(),width=1150,height=800,min_size=(920,620),background_color='#101217')
     threads=[threading.Thread(target=f,daemon=True) for f in (run,controls,detect)]
     for thread in threads:thread.start()
     try:webview.start(gui='edgechromium')

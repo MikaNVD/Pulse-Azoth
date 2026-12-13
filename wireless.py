@@ -105,15 +105,28 @@ class AzothDriver:
         self.dev.stop();self.connected=False;self.last=None
 
 ids=list(bytes.fromhex('00 08 10 18 20 28 30 38 40 48 50 58 60 01 09 11 19 21 29 31 39 41 49 51 59 61 69 79 02 0A 12 1A 22 2A 32 3A 42 4A 52 5A 62 6A 7A 03 0B 13 1B 23 2B 33 3B 43 4B 53 5B 6B 7B 04 14 1C 24 2C 34 3C 44 4C 54 5C 64 74 7C 05 0D 15 35 55 5D 65 6D 75 7D'))
+
 class Wireless(AzothDriver):
     def __init__(self):
         super().__init__()
-        self.connect(ids)
+        self.connect(ids,False)
         self.old={}
+        self.retries=0
+        self.mode='perkey'
+        self.refresh=0
     def write(self,colors):
-        if self.mode!='perkey':return
-        changes=[(i,c) for i,c in zip(ids,colors) if self.old.get(i)!=c]
-        try:
-            for j in range(0,len(changes),14):self.direct(changes[j:j+14])
-            self.old.update(changes)
-        except (Rejected,DeviceUnavailable):self.mode='native'
+        if time.monotonic()>self.refresh:
+            self.old.clear()
+            self.refresh=time.monotonic()+1
+        changes=[(i,c) for i,c in zip(ids,colors,strict=True) if self.old.get(i)!=c]
+        for j in range(0,len(changes),14):
+            part=changes[j:j+14]
+            for attempt in range(4):
+                try:
+                    self.direct(part)
+                    self.old.update(part)
+                    break
+                except (Rejected,DeviceUnavailable):
+                    self.retries+=1
+                    if attempt==3:raise DeviceUnavailable('Wake the Azoth and reconnect. Per-key update timed out.')
+                    time.sleep(.007*(attempt+1))
