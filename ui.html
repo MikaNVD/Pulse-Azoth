@@ -1,24 +1,101 @@
 <!doctype html><meta charset="utf-8"><style>
 *{box-sizing:border-box}body{margin:0;color:#f6f7fc;background:#0d0f14;font:14px "Segoe UI",sans-serif;--a:#64daff;--b:#ffe05e;--line:#292d37}body,aside,main{height:100vh}body,.row,header,nav,.hero,.pick{display:flex;align-items:center}aside{width:242px;background:#13161d;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:22px 14px 0}main{flex:1;overflow:auto;padding:0 3% 28px}header,.row{justify-content:space-between;gap:12px}header{min-height:77px;border-bottom:1px solid var(--line)}.logo{font-size:23px;font-weight:800;letter-spacing:3px;margin:0 8px 26px}.logo svg{vertical-align:middle;margin-right:10px}small,.sub,p{font-size:13px;color:#a8afc0;line-height:1.55}.tag{font-size:11px;text-transform:uppercase;letter-spacing:1.7px;font-weight:700;color:var(--a)}input,button,select{font:inherit;color:inherit;accent-color:var(--a)}button,input[type=search],select{border:1px solid #343946;border-radius:9px;background:#20242f;padding:10px 14px}button,select,input[type=color],input[type=checkbox],input[type=range],summary{cursor:pointer}button:hover,.hero:hover{background:#323744}button.active,.cta{background:var(--a);color:#0a1019;font-weight:700;border-color:transparent}.cta:hover,button.active:hover{background:white}nav{gap:4px;margin:12px 0}nav button{font-size:12px;flex:1;padding:8px 4px;background:none;border:0;color:#a6aebf}#list{overflow:auto;flex:1}::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:#343946;border-radius:8px}.hero{text-align:left;width:100%;padding:10px 9px;background:none;gap:11px;border:1px solid transparent;color:#ccd1df;margin-bottom:3px}.hero.on{background:color-mix(in srgb,var(--a) 13%,transparent);border-color:color-mix(in srgb,var(--a) 45%,transparent);color:white}.swatch{width:23px;height:23px;border-radius:7px;transform:skew(-8deg)}.hero small{margin-left:auto;font-size:11px}.banner{padding:25px 0 18px}h1{font-size:40px;line-height:1.1;letter-spacing:-1.6px;margin:7px 0}h3{margin:0;font-size:16px}.box{background:#161920;border:1px solid var(--line);border-radius:16px;padding:20px}.stage{background:radial-gradient(ellipse at 30% 0%,color-mix(in srgb,var(--a) 14%,#13161d),transparent 75%),#14161d}#board{position:relative;aspect-ratio:16/6.2;margin:5px auto 16px;max-width:785px}.key{position:absolute;padding:0;border-radius:6px;font-size:clamp(9px,1vw,13px);font-weight:600;border:2px solid #11141b}.key:hover{outline:2px solid white;z-index:5}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:15px}.pick{gap:8px;font-size:13px}.pick input{width:39px;height:39px;padding:0;border:0;background:none}::-webkit-color-swatch{border:none;border-radius:7px}.line{margin:17px 0 0}.link{background:none;border:0;color:var(--a);padding:3px;font-size:13px}.toggle{appearance:none;display:inline-block;width:38px;height:22px;background:#414754;border-radius:30px;padding:3px;margin:0;vertical-align:middle}.toggle:before{display:block;content:'';background:white;width:16px;height:16px;border-radius:50%}.toggle:checked{background:var(--a)}.toggle:checked:before{transform:translateX(16px);background:#121520}#device{max-width:440px;overflow-wrap:anywhere}input[type=range]{width:49%}#thumb{width:144px;height:144px;border-radius:10px;background:#0d0f14}details{margin-top:15px}summary{font-weight:600}.chip{padding:6px 11px;background:#242833;border-radius:7px;font-size:12px}.num{width:58px;background:#101217;border:1px solid #393e49;border-radius:5px;padding:6px}.quiet{color:#999faf;font-size:12px;margin:10px}
 [data-test]{flex:1;padding:12px 5px}select{max-width:160px;padding:7px}.pick{flex-direction:column}.key:disabled{cursor:default}#idlewrap[hidden]{display:none}
+#tabs{display:flex;gap:8px;margin-bottom:16px;border-bottom:1px solid var(--line);padding-bottom:10px}
+#tabs button{padding:9px 20px}
+.bindrow{display:grid;grid-template-columns: minmax(140px,1fr) 2fr auto;align-items:center;gap:12px;padding:17px 0;border-bottom:1px solid var(--line)}
+.bindrow:last-child{border:0}.slots{display:flex;flex-wrap:wrap;gap:7px}.slots button{padding:7px 10px;background:#252b37}.slots button:hover{background:#593342}
+.bindrow small{display:block}.bindrow select{width:125px;padding:7px}.bindrow .link{margin-left:8px}
+#feedback{color:var(--a);min-height:22px;margin-top:12px}#bindingdialog{background:#1b202b;color:white;border:1px solid #464f60;border-radius:16px;padding:25px;max-width:430px}#bindingdialog::backdrop{background:#05060ac9}
 </style>
 <aside><div class="logo"><svg width="35" height="28" viewBox="0 0 35 28"><path d="M0 15H8L14 3L20 25L26 12H35" stroke="var(--a)" stroke-width="4" fill="none"/></svg>PULSE</div>
 <input id="search" type="search" placeholder="Find a hero…"><nav id="roles"></nav><div id="list"></div><div class="quiet" id="count"></div></aside>
 <main><header><div><b>ROG Azoth</b><div class="sub" id="device">Preview only</div></div><button id="connect" class="cta">Connect Azoth</button></header>
 <div class="row banner"><div><div class="tag" id="role"></div><h1 id="name"></h1><span id="effect"></span></div><div class="row"><span id="source" class="chip">Manual</span><button id="play">▶  Preview motion</button></div></div>
-<div class="box stage"><div id="board"></div><div class="row"><label><input class="toggle" type="checkbox" id="static"> Static hero theme</label><label id="idlewrap">Keys only at rest <input class="toggle" type="checkbox" id="idle"></label><label>Ability effects <input class="toggle" type="checkbox" id="react"></label></div></div>
-<div class="row line"><button data-test="Shift">Shift &nbsp; Dash</button><button data-test="E">E &nbsp; Ripple</button><button data-test="Q">Q &nbsp; Ultimate</button></div><div class="row line box"><label><input id="melee" type="checkbox" class="toggle"> Melee (V)</label><label><input id="primary" type="checkbox" class="toggle"> Primary fire</label><label><input id="alternate" type="checkbox" class="toggle"> Alt fire</label></div>
-<div class="row line"><button data-fire="Melee">Test melee</button><button data-fire="Primary">Test primary</button><button data-fire="Alternate">Test alternate</button></div><div class="row line box"><label>Mouse 4 <select id="m4"></select></label><label>Mouse 5 <select id="m5"></select></label><label><input class="toggle" type="checkbox" id="swap"> Swap Shift / E</label></div>
-<div class="sub line" id="hint"></div><div class="grid"><section class="box"><div class="row"><h3>Hero palette</h3><button class="link" id="harmonize">Harmonize</button><button class="link" id="reset">Reset profile</button></div>
+<div id="tabs"><button class="active" id="lighttab">Lighting</button><button id="bindtab">Keybinds</button></div>
+<section id="bindings" hidden>
+<div class="box"><div class="row"><h3 id="bindhero"></h3><button class="link" id="bindreset">Restore defaults</button></div>
+<p>Add a keyboard or mouse button to trigger an effect. Click an assigned button to remove it. Changes save for this hero only and leave Overwatch controls unchanged.</p>
+<div id="bindlist"></div></div><div id="feedback" aria-live="polite"></div></section>
+<dialog id="bindingdialog"><h3 id="question"></h3><p id="explain"></p><div class="row"><button id="cancel">Cancel</button><button class="cta" id="approve">Confirm</button></div></dialog>
+<section id="lighting"><div class="box stage"><div id="board"></div><div class="row"><label><input class="toggle" type="checkbox" id="static"> Static hero theme</label><label id="idlewrap">Keys only at rest <input class="toggle" type="checkbox" id="idle"></label><label>Ability effects <input class="toggle" type="checkbox" id="react"></label></div></div>
+<div class="row line"><button data-test="Shift">Shift &nbsp; Dash</button><button data-test="E">E &nbsp; Ripple</button><button data-test="Q">Q &nbsp; Ultimate</button></div><div class="row line box"><label><input id="melee" type="checkbox" class="toggle"> Melee</label><label><input id="primary" type="checkbox" class="toggle"> Primary fire</label><label><input id="alternate" type="checkbox" class="toggle"> Alt fire</label></div>
+<div class="row line"><button data-fire="Melee">Test melee</button><button data-fire="Primary">Test primary</button><button data-fire="Alternate">Test alternate</button></div><div class="sub line" id="hint"></div><div class="grid"><section class="box"><div class="row"><h3>Hero palette</h3><button class="link" id="harmonize">Harmonize</button><button class="link" id="reset">Reset profile</button></div>
 <div class="row line"><label class="pick"><input type="color" id="c0">Movement</label><label class="pick"><input type="color" id="c1">Abilities</label><label class="pick"><input type="color" id="base">Rest</label></div><div class="row line">Brightness <input type="range" min="5" max="100" id="brightness"><span id="bv"></span></div><div class="row line">Speed <input type="range" min="35" max="200" id="speed"><span id="sv"></span></div><div class="row line">Vibrance<input type="range" min="0" max="100" id="vivid"><span id="vv"></span></div></section>
 <section class="box"><div class="row"><h3>Auto-detect</h3><input class="toggle" type="checkbox" id="auto"></div><p id="scan"></p><small id="learned"></small><div class="row line"><button id="learn">Learn portrait</button><button class="link" id="forget">Forget</button></div></section></div>
 <details class="box"><summary>Recognition setup &amp; portrait alignment</summary>
 <p>Optional screen reading has no Blizzard approval or ban guarantee. With auto-detect on, hold Tab in Overwatch for a few seconds. Pulse checks the English hero name on the right. Pulse checks visible ability icons and portraits locally, and caches strong repeat matches. To correct a missed skin, use Learn portrait.</p>
 <p>Select a hero, click Learn portrait and return to the game within 6 seconds. Stay alive with the HUD visible and Tab released. The crop should show the whole face icon. Adjust X, Y and size below if needed. Saved heroes keep their original capture coordinates. Learn again to replace an older crop.</p>
-<div class="row"><img id="thumb" alt="HUD crop"><label>X % <input class="num" type="number" step="0.05" id="x"></label><label>Y % <input class="num" type="number" step="0.05" id="y"></label><label>Size % <input class="num" type="number" step="0.05" id="size"></label><button id="apply">Apply</button></div><p>Screen reading starts off each launch. Learning requests a timed capture even when auto-detect is off. Only a grayscale fingerprint is saved. Close Pulse to release lighting.</p></details></main>
+<div class="row"><img id="thumb" alt="HUD crop"><label>X % <input class="num" type="number" step="0.05" id="x"></label><label>Y % <input class="num" type="number" step="0.05" id="y"></label><label>Size % <input class="num" type="number" step="0.05" id="size"></label><button id="apply">Apply</button></div><p>Screen reading starts off each launch. Learning requests a timed capture even when auto-detect is off. Only a grayscale fingerprint is saved. Close Pulse to release lighting.</p></details></section></main>
 <script>
 (()=>{const $=id=>document.getElementById(id)
-let api,R,L,H,filter='All',st={},keys=[]
+let inputs,api,R,L,H,filter='All',st={},keys=[]
+const slots=['Shift','E','Q','Melee','Primary','Alternate']
+const captions=['Ability 1','Ability 2','Ultimate','Melee','Primary fire','Alternate fire']
+function switchTab(bind){
+ $('lighting').hidden=bind;$('bindings').hidden=!bind;$('play').hidden=bind
+ $('bindtab').classList.toggle('active',bind);$('lighttab').classList.toggle('active',!bind)
+}
+$('bindtab').onclick=()=>switchTab(true)
+$('lighttab').onclick=()=>switchTab(false)
+function confirmChange(q,detail,fn){
+ $('question').textContent=q;$('explain').textContent=detail
+ $('approve').onclick=()=>{$('bindingdialog').close();fn()}
+ $('cancel').onclick=()=>$('bindingdialog').close()
+ $('bindingdialog').showModal()
+}
+async function commit(h,map){
+ if(H!==h)return
+ $('feedback').textContent='Saving...'
+ try{
+  R[h]=await api.bind(h,map)
+  if(h===H){choose(h);$('feedback').textContent='Saved for '+h}
+ }catch(e){$('feedback').textContent='Could not save. '+e}
+}
+$('bindreset').onclick=()=>{
+ const h=H
+ confirmChange('Restore '+h+' keybinds?', 'This keeps your palette, portraits and other heroes.',()=>commit(h,null))
+}
+function drawBinds(){
+ const h=H,o=R[h],map=o.bindings,clone=()=>JSON.parse(JSON.stringify(map))
+ const name=k=>o.kit[k]?.[0]||captions[slots.indexOf(k)]
+ $('bindhero').textContent=h+' controls'
+ $('bindlist').replaceChildren();$('feedback').textContent=''
+ for(let [i,k] of slots.entries()){
+  let row=document.createElement('div');row.className='bindrow'
+  let title=document.createElement('div');title.textContent=name(k)
+  let sub=document.createElement('small');sub.textContent=i<3?captions[i]:'Input effect';title.append(sub)
+  let chips=document.createElement('div');chips.className='slots'
+  for(let key of map[k]){
+    let btn=document.createElement('button');btn.textContent=key+'  '+String.fromCharCode(215)
+    btn.title='Remove '+key
+    btn.onclick=()=>{let m=clone();m[k]=m[k].filter(v=>v!==key);commit(h,m)}
+    chips.append(btn)
+  }
+  if(!map[k].length)chips.textContent='Unbound'
+  let control=document.createElement('div'),select=document.createElement('select')
+  select.add(new Option('+ Add input',''));select.setAttribute('aria-label','Add input for '+name(k))
+  for(let group of ['Mouse','Keyboard']){
+    let opt=document.createElement('optgroup');opt.label=group
+    for(let [j,v] of inputs.entries()){
+      if((j<5)!==(group==='Mouse')||map[k].includes(v))continue
+      opt.append(new Option(v,v))
+    }
+    select.append(opt)
+  }
+  select.onchange=()=>{
+    let v=select.value;select.value='';if(!v)return
+    let m=clone(),old=slots.find(a=>m[a].includes(v))
+    m[k].push(v)
+    if(old){
+      m[old]=m[old].filter(a=>a!==v)
+      confirmChange('Move '+v+'?',h+' will use it for '+name(k)+' instead of '+name(old)+'.',()=>commit(h,m))
+    }else commit(h,m)
+  }
+  let test=document.createElement('button');test.className='link';test.textContent='Test';test.onclick=()=>api.act('trigger',k)
+  control.append(select,test);row.append(title,chips,control);$('bindlist').append(row)
+ }
+}
 function render(){
  let entries=Object.entries(R).filter(([h,o])=>(filter==='All'||o.role===filter)&&h.toLowerCase().includes($('search').value.toLowerCase()))
  $('list').replaceChildren()
@@ -30,17 +107,15 @@ function render(){
  $('count').textContent=entries.length+' of '+Object.keys(R).length+' heroes'
 }
 function choose(h){
+ if(H!==h&&$('bindingdialog').open)$('bindingdialog').close()
  H=h;let o=R[h];
  $('base').value=o.base
- $('swap').checked=o.swap
- const label=k=>['Off','Melee'].includes(k)?k:k+' / '+o.kit[o.swap&&k!=='Q'?(k==='Shift'?'E':'Shift'):k][0]
- for(let btn of document.querySelectorAll('[data-test]'))btn.textContent=label(btn.dataset.test)
- for(let [i,id] of ['m4','m5'].entries()){
-  let sel=$(id);sel.replaceChildren()
-  for(let k of ['Shift','E','Q','Melee','Off'])sel.add(new Option(label(k),k))
-  sel.value=o.mouse[i]
+ $('hint').textContent='Click keys to change highlights. Use Keybinds to edit keyboard and mouse triggers.'
+ for(let btn of document.querySelectorAll('[data-test]')){
+   let k=btn.dataset.test
+   btn.textContent=o.kit[k][0]+' / '+(o.bindings[k][0]||'Unbound')
  }
- $('hint').textContent='Click keys to change highlights. F stays in the background. '+(['Bastion','Venture'].includes(h)?'E is a spare effect for the secondary-fire ability. ':'')+'Mouse lighting follows your selection without rebinding the game.'
+ drawBinds()
  $('name').textContent=h;$('role').textContent=o.role;$('effect').textContent=o.title
  o.colors.forEach((v,i)=>{$('c'+i).value=v;document.body.style.setProperty(i?'--b':'--a',v)})
  render()
@@ -51,7 +126,7 @@ async function poll(){
  st=await api.poll();if(st.hero!==H)choose(st.hero)
  for(let id of ['device','source','scan'])$(id).textContent=st[id]
  $('connect').textContent=st.connected?'Disconnect':'Connect Azoth'
- $('play').textContent=st.preview?'Ⅱ  Stop preview':'▶  Preview motion'
+ $('play').textContent=st.preview?'Stop preview':'Preview motion'
  $('auto').checked=st.auto
  $('learn').textContent=st.learning?'Cancel capture':'Learn portrait'
  $('learned').textContent='55 heroes / '+st.saved.length+' custom / '+st.cached.length+' auto-saved'
@@ -67,7 +142,7 @@ async function poll(){
  } finally{setTimeout(poll,document.hidden?450:32)}
 }
 window.addEventListener('pywebviewready',async()=>{
- api=window.pywebview.api;let init=await api.init();R=init.roster;L=init.layout;let p=init.prefs
+ api=window.pywebview.api;let init=await api.init();inputs=init.inputs;R=init.roster;L=init.layout;let p=init.prefs
  for(let role of ['All','Tank','Damage','Support']){
  let b=document.createElement('button');b.textContent=role;if(role===filter)b.className='active'
  b.onclick=()=>{filter=role;for(let n of $('roles').children)n.className=n===b?'active':'';render()};$('roles').append(b)}
@@ -89,9 +164,6 @@ window.addEventListener('pywebviewready',async()=>{
  $('static').onchange=()=>{$('idlewrap').hidden=$('static').checked;api.act('static',$('static').checked)}
  $('react').onchange=()=>api.act('react',$('react').checked)
  $('base').onchange=()=>edit('base',$('base').value)
- $('swap').onchange=()=>edit('swap',$('swap').checked)
- for(let id of ['m4','m5'])$(id).onchange=()=>edit('mouse',[$('m4').value,$('m5').value])
- 
  for(let id of ['auto','idle'])$(id).onchange=()=>api.act(id,$(id).checked)
  $('connect').onclick=()=>api.act('connect',!st.connected)
  $('play').onclick=()=>api.act('preview',!st.preview)

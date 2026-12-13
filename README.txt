@@ -1,3 +1,13 @@
+Pulse 1.5 / Keybinds
+Select a hero and open Keybinds. Use Add input for mouse and keyboard buttons.
+Click a chip to remove that input. Assigning an occupied button asks before moving it.
+Test plays the animation. Restore defaults affects the selected hero's inputs only.
+The Lighting tab still controls effect switches. Inputs are read only while Overwatch
+has focus. V and middle click both trigger melee by default. Mouse 4 and 5 default
+to abilities 1 and 2. A mouse driver may remap physical clicks to other keys.
+Pulse only changes its lighting triggers. It does not modify Overwatch.
+The instructions below describe previous versions. Use Keybinds for all assignments.
+
 Pulse 1.4 / ROG Azoth
 Extract all files and launch Start.cmd. Use Connect Azoth on 2.4 GHz.
 The receiver uses per-key updates with retries. Errors stop output instead of switching effects.

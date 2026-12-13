@@ -83,13 +83,16 @@ def frame(name,cfg,t,level,pressed='',age=99,vivid=100,static=False):
     colors=[bytes.fromhex(c[1:]) for c in cfg['colors']]
     out=[]
     action=pressed in durations and 0<=age<durations[pressed]
+    if 'bindings' in cfg:
+        highlights={k for a0 in ('Q','Shift','E') for k in cfg['bindings'][a0]}|{'R'}
+    else:highlights=order_keys
     base=bytes.fromhex(cfg['base'][1:])
     if action:
         if pressed in ('Primary','Alternate','Melee'):
             u=age/durations[pressed]
             for k,_,_,_,_,x,y,r,a in layout:
                 if static:
-                    back=colors[1] if k in order_keys and k in cfg['keys'] else colors[0] if k in kit.movement and k in cfg['keys'] else base
+                    back=colors[1] if k in highlights and k in cfg['keys'] else colors[0] if k in kit.movement and k in cfg['keys'] else base
                 else:
                     p=.5+.5*fields[name](x,y,r,a,t)
                     back=[(v*p+w*(1-p))*(.2+.65*abs(2*p-1)) if level else (w if k in cfg['keys'] else 0) for v,w in zip(*colors)]
@@ -115,7 +118,7 @@ def frame(name,cfg,t,level,pressed='',age=99,vivid=100,static=False):
     for k,_,_,_,_,x,y,r,a in layout:
         f=fields[name](x,y,r,a,t)
         if static:
-            rgb=colors[1] if k in order_keys and k in cfg['keys'] else colors[0] if k in kit.movement and k in cfg['keys'] else base
+            rgb=colors[1] if k in highlights and k in cfg['keys'] else colors[0] if k in kit.movement and k in cfg['keys'] else base
         else:
             mix=max(0,min(1,.5+1.7*f))
             power=level*(.32+.68*min(1,abs(f)*1.23))

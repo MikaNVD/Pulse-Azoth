@@ -20,7 +20,7 @@ if path.exists():
     prefs.update(saved['prefs'])
     for h,v in saved['profiles'].items():
         if h in cfg:
-            for field in ('colors','keys','base','mouse','swap'):
+            for field in ('colors','keys','base','mouse','swap','bindings'):
                 if field in v:cfg[h][field]=v[field]
             old='#'+''.join('%02x'%round(c*.21) for c in bytes.fromhex(heroes[h]['colors'][0][1:]))
             if cfg[h]['base']==old:cfg[h]['base']=kit.harmony(cfg[h]['colors'])
@@ -29,6 +29,32 @@ if path.exists():
     samples={k:np.array(v) for k,v in saved['samples'].items() if k in heroes}
     regions=saved.get('regions',{h:[7,85,6] for h in samples})
     if 'regions' not in saved:prefs['crop']=[5.35,88.6,14.4]
+
+inputs={'Left click':1,'Right click':2,'Middle click':4,'Mouse 4':5,'Mouse 5':6}
+for k,scan,*_ in layout:
+    if k in ('Fn','Win'):continue
+    vk=win32api.MapVirtualKey(scan,3)
+    if vk:inputs[k]=vk
+inputs.update({'Shift':160,'RShift':161,'Ctrl':162,'RCtrl':163,'Alt':164,'AltGr':165,'Del':46,'Home':36,'PgUp':33,'PgDn':34,chr(8592):37,chr(8593):38,chr(8594):39,chr(8595):40})
+actions=('Shift','E','Q','Melee','Primary','Alternate')
+def defaults(o):
+    keys={'Shift':['Shift'],'E':['E'],'Q':['Q'],'Melee':['V','Middle click'],'Primary':['Left click'],'Alternate':['Right click']}
+    for i,slot in enumerate(o['mouse']):
+        if slot in keys:keys[slot].append('Mouse '+str(4+i))
+    if o['swap']:keys['Shift'],keys['E']=keys['E'],keys['Shift']
+    return keys
+for o in cfg.values():
+    o.setdefault('bindings',defaults(o))
+    o['swap']=False
+def assign(h,bindings):
+    if not isinstance(bindings,dict) or set(bindings)!=set(actions):raise ValueError('Missing action')
+    flat=[k for a in actions for k in bindings[a]]
+    if any(k not in inputs for k in flat) or len(flat)!=len(set(flat)):raise ValueError('Invalid or duplicate input')
+    o=cfg[h]
+    def physical(d):return {k for a in ('Shift','E','Q','Melee') for k in d[a] if inputs[k]>6 and k!='F'}
+    old,new=physical(o['bindings']),physical(bindings)
+    o['keys']=[k for k in o['keys'] if k not in old-new]+sorted(new-old-set(o['keys']))
+    o['bindings']=copy.deepcopy(bindings)
 def save():
     with lock:
         tmp=path.with_suffix('.tmp')
@@ -61,26 +87,22 @@ def trigger(k):
     global pulse
     if k in durations:pulse=(k,now())
 def collect(active,prev,h):
-    result=[]
-    for k in ('Q','Shift','E','M4','M5','Melee','Primary','Alternate'):
-        if k not in active-prev:continue
-        v=cfg[h]['mouse'][int(k[1])-4] if k in ('M4','M5') else k
-        if v in durations and v not in result:result.append(v)
-    return result
+    return [a for a in ('Q','Shift','E','Melee','Primary','Alternate') if (active-prev).intersection(cfg[h]['bindings'][a])]
 def controls():
     prev=set()
-    keys={'Q':81,'Shift':16,'E':69,'M4':5,'M5':6,'Melee':86,'Primary':1,'Alternate':2}
     while not stop.wait(.008):
         try:
             if not game():
                 prev=set()
                 continue
-            active={k for k,v in keys.items() if down(v)}
-            hits=collect(active,prev,prefs['hero'])
+            h=prefs['hero']
+            bindings=cfg[h]['bindings']
+            active={k for group in bindings.values() for k in group if down(inputs[k])}
+            hits=collect(active,prev,h)
             current,stamp=pulse
             busy=now()-stamp<durations.get(current,0)
             for k in ('Alternate','Primary'):
-                if k in active and k not in hits and not busy:hits.append(k)
+                if active.intersection(bindings[k]) and k not in hits and not busy:hits.append(k)
             for k in hits:
                 if not prefs[k.lower() if k in ('Melee','Primary','Alternate') else 'react']:continue
                 if busy and k in ('Melee','Primary','Alternate') and current in kit.order:continue
@@ -292,7 +314,12 @@ def run():
         pythoncom.CoUninitialize()
 class Api:
     def init(self):
-        return dict(roster=cfg,layout=layout,prefs=prefs)
+        return dict(roster=cfg,layout=layout,prefs=prefs,inputs=list(inputs))
+    def bind(self,h,bindings):
+        with lock:
+            assign(h,defaults(heroes[h]) if bindings is None else bindings)
+            save()
+            return copy.deepcopy(cfg[h])
     def poll(self):
         return dict(state,hero=prefs['hero'],saved=list(samples),cached=list(detector.extra) if detector else [],learning=bool(learn))
     def act(self,key,v=None):
@@ -328,7 +355,11 @@ class Api:
             elif key=='harmonize':cfg[h]['base']=kit.harmony(cfg[h]['colors'])
             elif key=='base' and re.fullmatch('#[0-9a-fA-F]{6}',v):cfg[h]['base']=v
             elif key in ('brightness','speed'):prefs[key]=max(1,min(100 if key=='brightness' else 200,int(v)))
-            elif key=='reset':cfg[h]=copy.deepcopy(heroes[h])
+            elif key=='reset':
+                prior=cfg[h]['bindings']
+                cfg[h]=copy.deepcopy(heroes[h])
+                cfg[h]['bindings']=defaults(heroes[h])
+                assign(h,prior)
             elif key=='keys' and v in rows_joined and v!='F':
                 keys=cfg[h]['keys']
                 if v in keys:keys.remove(v)
@@ -342,7 +373,7 @@ rows_joined={x[0] for x in layout}
 if __name__=='__main__':
     try:ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
     except Exception:pass
-    window=webview.create_window('Pulse  /  ROG Azoth 1.4',html=Path('ui.html').read_text(encoding='utf8'),js_api=Api(),width=1150,height=800,min_size=(920,620),background_color='#101217')
+    window=webview.create_window('Pulse  /  ROG Azoth 1.5',html=Path('ui.html').read_text(encoding='utf8'),js_api=Api(),width=1150,height=800,min_size=(920,620),background_color='#101217')
     threads=[threading.Thread(target=f,daemon=True) for f in (run,controls,detect)]
     for thread in threads:thread.start()
     try:webview.start(gui='edgechromium')
