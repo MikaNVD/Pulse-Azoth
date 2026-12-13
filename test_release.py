@@ -15,6 +15,56 @@ from engine import heroes, frame, layout, durations
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_profiles_survive_restart(self):
+        # Launch two separate processes with a synthetic 1.6 settings file.
+        import sys, subprocess, json
+
+        with tempfile.TemporaryDirectory() as folder:
+            env = dict(os.environ, LOCALAPPDATA=folder)
+            file = Path(folder) / "PulseAzoth" / "profiles.json"
+            file.parent.mkdir()
+            file.write_text(
+                json.dumps(
+                    dict(
+                        prefs={"brightness": 73, "static": True, "idle": False},
+                        profiles={},
+                        samples={},
+                    )
+                )
+            )
+            first = """
+import app
+api=app.Api()
+assert all(o['settings']['brightness']==73 for o in app.cfg.values())
+api.profile('Ana',dict(static=False,idle=True,speed=170,brightness=47,primary=False))
+api.profile('Sigma',dict(static=True,react=False,melee=False,primary=False,alternate=False))
+api.act('hero','Ana')
+api.act('reset')
+assert not app.enabled('Ana','Primary')
+assert app.enabled('Ana','Q')
+api.act('preview',True)
+app.trigger('Q')
+app.select('Sigma','Ability icons')
+assert not app.state['preview'] and not app.pulse[0]
+assert not any(app.enabled('Sigma',k) for k in app.durations)
+"""
+            second = """
+import app
+assert app.prefs['hero']=='Sigma'
+assert app.cfg['Sigma']['settings']['static'] and not app.enabled('Sigma','Q')
+ana=app.cfg['Ana']['settings']
+assert ana['speed']==170 and ana['brightness']==47 and ana['idle'] and not ana['static']
+assert app.cfg['Winston']['settings']['brightness']==73
+assert app.enabled('Winston','Primary')
+api=app.Api()
+api.profile('Winston',ana)
+api.profile('Ana',None)
+assert app.cfg['Ana']['settings']==app.FACTORY
+assert app.cfg['Winston']['settings']['speed']==170
+"""
+            for code in (first, second):
+                subprocess.run([sys.executable, "-c", code], check=True, env=env)
+
     def test_device_isolation(self):
         for mode, (pid, label) in wireless.MODELS.items():
 

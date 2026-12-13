@@ -31,6 +31,18 @@ prefs = dict(
     alternate=True,
     melee=True,
 )
+PROFILE_FIELDS = (
+    "brightness",
+    "speed",
+    "vivid",
+    "static",
+    "idle",
+    "react",
+    "primary",
+    "alternate",
+    "melee",
+)
+FACTORY = {k: prefs[k] for k in PROFILE_FIELDS}
 if path.exists():
     saved = json.loads(path.read_text())
     prefs.update(saved["prefs"])
@@ -57,6 +69,22 @@ if path.exists():
     regions = saved.get("regions", {h: [7, 85, 6] for h in samples})
     if "regions" not in saved:
         prefs["crop"] = [5.35, 88.6, 14.4]
+
+# Copy 1.6's global choices once. No two heroes share a mutable settings object.
+for name, entry in cfg.items():
+    legacy = {key: prefs[key] for key in PROFILE_FIELDS}
+    stored = (
+        saved["profiles"].get(name, {}).get("settings", {}) if path.exists() else {}
+    )
+    entry["settings"] = {key: stored.get(key, legacy[key]) for key in PROFILE_FIELDS}
+for key in PROFILE_FIELDS:
+    prefs.pop(key)
+
+
+def enabled(h, action):
+    key = action.lower() if action in ("Melee", "Primary", "Alternate") else "react"
+    return cfg[h]["settings"][key]
+
 
 inputs = {
     "Left click": 1,
@@ -168,17 +196,17 @@ state = dict(
 )
 want = "--connect" in __import__("sys").argv
 learn = None
-until = 0
 last = 0
 pulse = ("", 0)
 
 
 def select(h, source):
-    global until
+    global pulse
     with lock:
         if h != prefs["hero"] or source == "Manual":
             prefs["hero"] = h
-            until = now() + 2.3
+            pulse = ("", 0)
+            state["preview"] = False
             save()
         state["source"] = source
 
@@ -234,9 +262,7 @@ def controls():
                 if active.intersection(bindings[k]) and k not in hits and not busy:
                     hits.append(k)
             for k in hits:
-                if not prefs[
-                    k.lower() if k in ("Melee", "Primary", "Alternate") else "react"
-                ]:
+                if not enabled(h, k):
                     continue
                 if (
                     busy
@@ -247,7 +273,9 @@ def controls():
                 if busy and current == "Melee" and k in ("Primary", "Alternate"):
                     continue
                 if k != current or now() - stamp > 0.075:
-                    trigger(k)
+                    with lock:
+                        if prefs["hero"] == h and enabled(h, k):
+                            trigger(k)
                 break
             prev = active
         except Exception as e:
@@ -538,25 +566,28 @@ def run():
                     device.close()
                     device = None
                     state.update(connected=False, device="Preview only")
-                t += (tick - before) * prefs["speed"] / 100
+                # Take a consistent snapshot before rendering or doing any HID I/O.
+                with lock:
+                    h = prefs["hero"]
+                    profile = cfg[h]
+                    options = profile["settings"]
+                    preview = state["preview"]
+                    k, stamp = pulse
+                t += (tick - before) * options["speed"] / 100
                 before = tick
-                level = (
-                    1 if state["preview"] or not prefs["idle"] or tick < until else 0
-                )
-                h = prefs["hero"]
-                k, stamp = pulse
+                level = 1 if preview or not options["idle"] else 0
                 rgb = frame(
                     h,
-                    cfg[h],
+                    profile,
                     t,
                     level,
                     k,
-                    tick - stamp,
-                    prefs["vivid"],
-                    prefs["static"] and not state["preview"],
+                    max(0, tick - stamp),
+                    options["vivid"],
+                    options["static"] and not preview,
                 )
                 output = [
-                    [round(v * prefs["brightness"] / 100) for v in c] for c in rgb
+                    [round(v * options["brightness"] / 100) for v in c] for c in rgb
                 ]
                 if device:
                     device.write(output)
@@ -590,6 +621,36 @@ class Api:
     def init(self):
         return dict(roster=cfg, layout=layout, prefs=prefs, inputs=list(inputs))
 
+    def profile(self, h, changes):
+        global pulse
+        with lock:
+            if h not in cfg:
+                raise ValueError("Unknown hero")
+            settings = cfg[h]["settings"].copy()
+            if changes is None:
+                settings = FACTORY.copy()
+            else:
+                for key, value in changes.items():
+                    if key not in PROFILE_FIELDS:
+                        raise ValueError("Unknown profile field")
+                    if type(FACTORY[key]) is bool:
+                        if type(value) is not bool:
+                            raise ValueError("Expected boolean")
+                    else:
+                        low, high = {
+                            "brightness": (5, 100),
+                            "speed": (35, 200),
+                            "vivid": (0, 100),
+                        }[key]
+                        value = max(low, min(high, int(value)))
+                    settings[key] = value
+            cfg[h]["settings"] = settings
+            if h == prefs["hero"]:
+                pulse = ("", 0)
+                state["preview"] = False
+            save()
+            return settings
+
     def bind(self, h, bindings):
         with lock:
             assign(h, defaults(heroes[h]) if bindings is None else bindings)
@@ -606,7 +667,7 @@ class Api:
         )
 
     def act(self, key, v=None):
-        global want, learn, until
+        global want, learn
         with lock:
             h = prefs["hero"]
             if key == "hero" and v in heroes:
@@ -627,8 +688,6 @@ class Api:
                 want = bool(v)
             elif key == "trigger":
                 trigger(v)
-            elif key == "vivid":
-                prefs[key] = max(0, min(100, int(v)))
             elif key == "preview":
                 state["preview"] = bool(v)
             elif key == "auto":
@@ -652,10 +711,6 @@ class Api:
                 state["thumb"] = ""
             elif key == "crop" and len(v) == 3:
                 prefs[key] = [max(1, min(m, float(a))) for m, a in zip((25, 99, 15), v)]
-            elif key in ("idle", "static", "react", "primary", "alternate", "melee"):
-                prefs[key] = bool(v)
-                if key == "static":
-                    state["preview"] = False
             elif key == "swap":
                 cfg[h]["swap"] = bool(v)
             elif (
@@ -668,11 +723,11 @@ class Api:
                 cfg[h]["base"] = kit.harmony(cfg[h]["colors"])
             elif key == "base" and re.fullmatch("#[0-9a-fA-F]{6}", v):
                 cfg[h]["base"] = v
-            elif key in ("brightness", "speed"):
-                prefs[key] = max(1, min(100 if key == "brightness" else 200, int(v)))
             elif key == "reset":
+                options = cfg[h]["settings"]
                 prior = cfg[h]["bindings"]
                 cfg[h] = copy.deepcopy(heroes[h])
+                cfg[h]["settings"] = options
                 cfg[h]["bindings"] = defaults(heroes[h])
                 assign(h, prior)
             elif key == "keys" and v in rows_joined and v not in ("F", "Alt"):
@@ -687,7 +742,6 @@ class Api:
                 and all(re.fullmatch("#[0-9a-fA-F]{6}", c) for c in v)
             ):
                 cfg[h]["colors"] = v
-                until = now() + 2
             save()
             return cfg[h]
 
@@ -699,7 +753,7 @@ if __name__ == "__main__":
     except Exception:
         pass
     window = webview.create_window(
-        "Pulse  /  ROG Azoth 1.6",
+        "Pulse  /  ROG Azoth 1.7",
         html=Path("ui.html").read_text(encoding="utf8"),
         js_api=Api(),
         width=1150,

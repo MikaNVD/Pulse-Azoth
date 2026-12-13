@@ -37,8 +37,11 @@ A particular laptop, GPU, G-Helper or Armoury Crate installation is **not requir
 
 ## Customize lighting
 
-- **Static hero theme** uses Movement for WASD, Ctrl and Space, Abilities for assigned ability keys, relevant reload keys and **left Alt** for perk selection, and Rest for the remaining keys. Left Alt is an indicator. It does not select perks or send input.
-- **Keys only at rest** keeps selected keys lit between effects. Turn it off with static mode off for continuous animation. The preview temporarily overrides idle behavior.
+Open **Profiles** after choosing a hero. Mode, brightness, speed, vibrance and the four input switches save separately for each hero. Manual and automatic hero switches load these settings and stop any previous preview or effect. On first upgrade each hero inherits your previous global settings.
+
+- **Static theme** uses Movement for WASD, Ctrl and Space, Abilities for assigned ability keys, relevant reload keys and **left Alt** for perk selection, and Rest for the remaining keys. Left Alt is an indicator. It does not select perks or send input.
+- **Selected keys** lights only highlighted keys between effects. **Continuous** runs the animation across the keyboard. For steady keys without reactions, choose Static theme or Selected keys and click **Turn all off**.
+- **Copy settings** copies the selected source hero's mode, sliders and effect switches to the active hero. **Restore profile defaults** resets those settings only. Palettes, highlights, bindings and recognition samples remain independent. Device and HUD settings are shared.
 - **Keybinds** stores multiple inputs per hero. Click a chip to remove an input or select Add input. Pulse changes its lighting triggers only. A key press can trigger an effect even if the ability is unavailable.
 - **Harmonize** suggests a contrasting background color. Resetting the palette keeps your bindings.
 

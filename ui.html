@@ -7,23 +7,46 @@
 .bindrow:last-child{border:0}.slots{display:flex;flex-wrap:wrap;gap:7px}.slots button{padding:7px 10px;background:#252b37}.slots button:hover{background:#593342}
 .bindrow small{display:block}.bindrow select{width:125px;padding:7px}.bindrow .link{margin-left:8px}
 #feedback{color:var(--a);min-height:22px;margin-top:12px}#bindingdialog{background:#1b202b;color:white;border:1px solid #464f60;border-radius:16px;padding:25px;max-width:430px}#bindingdialog::backdrop{background:#05060ac9}
+#modes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+#modes button{text-align:left;padding:15px;line-height:1.55}
+#modes button small{display:block;color:inherit;font-weight:400;opacity:.85}
+#profiles label{display:flex;justify-content:space-between;margin-top:19px}
+#profiles .grid{margin:14px 0}
+#profiles .row.line span{min-width:40px;text-align:right}
+#profiles select{max-width:175px}
 </style>
 <aside><div class="logo"><svg width="35" height="28" viewBox="0 0 35 28"><path d="M0 15H8L14 3L20 25L26 12H35" stroke="var(--a)" stroke-width="4" fill="none"/></svg>PULSE</div>
 <input id="search" type="search" placeholder="Find a hero…"><nav id="roles"></nav><div id="list"></div><div class="quiet" id="count"></div></aside>
 <main><header><div><b>ROG Azoth</b><div class="sub" id="device">Preview only</div></div><button id="connect" class="cta">Connect Azoth</button></header>
 <div class="row banner"><div><div class="tag" id="role"></div><h1 id="name"></h1><span id="effect"></span></div><div class="row"><span id="source" class="chip">Manual</span><button id="play">▶  Preview motion</button></div></div>
-<div id="tabs"><button class="active" id="lighttab">Lighting</button><button id="bindtab">Keybinds</button></div>
-<section id="bindings" hidden>
+<div id="tabs"><button class="active" id="lighttab">Lighting</button><button id="profiletab">Profiles</button><button id="bindtab">Keybinds</button></div>
+<section id="profiles" hidden>
+<div class="box"><div class="row"><h3 id="profileName"></h3><button class="link" id="defaults">Restore profile defaults</button></div>
+<p>Choose how this hero looks between effects. Changes save automatically and follow automatic hero switches.</p>
+<div id="modes">
+<button id="steady">Static theme<small>Three steady colors across the keyboard</small></button>
+<button id="minimal">Selected keys<small>Only highlighted keys stay lit</small></button>
+<button id="motion">Continuous<small>Keep the hero animation running</small></button>
+</div></div>
+<div class="grid"><section class="box"><div class="row"><h3>Input effects</h3><button class="link" id="quiet">Turn all off</button></div>
+<label>Abilities and ultimate<input id="react" type="checkbox" class="toggle"></label>
+<label>Melee<input id="melee" type="checkbox" class="toggle"></label>
+<label>Primary fire<input id="primary" type="checkbox" class="toggle"></label>
+<label>Alternate fire<input id="alternate" type="checkbox" class="toggle"></label>
+</section><section class="box"><h3>Lighting settings</h3><div class="row line">Brightness <input type="range" min="5" max="100" id="brightness"><span id="bv"></span></div><div class="row line">Speed <input type="range" min="35" max="200" id="speed"><span id="sv"></span></div><div class="row line">Vibrance<input type="range" min="0" max="100" id="vivid"><span id="vv"></span></div><p>Vibrance adjusts animated colors. Edit the static palette on Lighting.</p></section></div>
+<div class="row box"><span>Copy settings from</span><select id="fromHero"></select><button id="copyProfile">Copy settings</button></div>
+<p id="savedProfile" aria-live="polite"></p></section>
+<section id="bindings"  hidden>
 <div class="box"><div class="row"><h3 id="bindhero"></h3><button class="link" id="bindreset">Restore defaults</button></div>
 <p>Add a keyboard or mouse button to trigger an effect. Click an assigned button to remove it. Changes save for this hero only and leave Overwatch controls unchanged.</p>
 <div id="bindlist"></div></div><div id="feedback" aria-live="polite"></div></section>
 <dialog id="bindingdialog"><h3 id="question"></h3><p id="explain"></p><div class="row"><button id="cancel">Cancel</button><button class="cta" id="approve">Confirm</button></div></dialog>
 <section id="lighting"><details class="box" style="margin:0 0 15px"><summary>Connection and layout</summary>
 <div class="row line"><select id="backend" style="max-width:320px"><option value="auto">Auto / original Azoth</option><option value="receiver">Azoth 2.4 GHz</option><option value="usb">Azoth USB (experimental)</option><option value="xusb">Azoth X USB (experimental)</option><option value="xrf">Azoth X receiver (experimental)</option><option value="aura">ASUS Aura SDK</option></select>
-<label><input id="iso" type="checkbox"> ISO layout (experimental)</label></div><p>Disconnect and reconnect after changing these settings. The preview shows the ANSI layout.</p></details><div class="box stage"><div id="board"></div><div class="row"><label><input class="toggle" type="checkbox" id="static"> Static hero theme</label><label id="idlewrap">Keys only at rest <input class="toggle" type="checkbox" id="idle"></label><label>Ability effects <input class="toggle" type="checkbox" id="react"></label></div></div>
-<div class="row line"><button data-test="Shift">Shift &nbsp; Dash</button><button data-test="E">E &nbsp; Ripple</button><button data-test="Q">Q &nbsp; Ultimate</button></div><div class="row line box"><label><input id="melee" type="checkbox" class="toggle"> Melee</label><label><input id="primary" type="checkbox" class="toggle"> Primary fire</label><label><input id="alternate" type="checkbox" class="toggle"> Alt fire</label></div>
-<div class="row line"><button data-fire="Melee">Test melee</button><button data-fire="Primary">Test primary</button><button data-fire="Alternate">Test alternate</button></div><div class="sub line" id="hint"></div><div class="grid"><section class="box"><div class="row"><h3>Hero palette</h3><button class="link" id="harmonize">Harmonize</button><button class="link" id="reset">Reset profile</button></div>
-<div class="row line"><label class="pick"><input type="color" id="c0">Movement</label><label class="pick"><input type="color" id="c1">Abilities</label><label class="pick"><input type="color" id="base">Rest</label></div><div class="row line">Brightness <input type="range" min="5" max="100" id="brightness"><span id="bv"></span></div><div class="row line">Speed <input type="range" min="35" max="200" id="speed"><span id="sv"></span></div><div class="row line">Vibrance<input type="range" min="0" max="100" id="vivid"><span id="vv"></span></div></section>
+<label><input id="iso" type="checkbox"> ISO layout (experimental)</label></div><p>Disconnect and reconnect after changing these settings. The preview shows the ANSI layout.</p></details><div class="box stage"><div id="board"></div><div class="row"><small id="summary"></small><button class="link" id="editProfile">Edit profile</button></div></div>
+<div class="row line"><button data-test="Shift">Shift &nbsp; Dash</button><button data-test="E">E &nbsp; Ripple</button><button data-test="Q">Q &nbsp; Ultimate</button></div>
+<div class="row line"><button data-fire="Melee">Test melee</button><button data-fire="Primary">Test primary</button><button data-fire="Alternate">Test alternate</button></div><div class="sub line" id="hint"></div><div class="grid"><section class="box"><div class="row"><h3>Hero palette</h3><button class="link" id="harmonize">Harmonize</button><button class="link" id="reset">Reset palette</button></div>
+<div class="row line"><label class="pick"><input type="color" id="c0">Movement</label><label class="pick"><input type="color" id="c1">Abilities</label><label class="pick"><input type="color" id="base">Rest</label></div></section>
 <section class="box"><div class="row"><h3>Auto-detect</h3><input class="toggle" type="checkbox" id="auto"></div><p id="scan"></p><small id="learned"></small><div class="row line"><button id="learn">Learn portrait</button><button class="link" id="forget">Forget</button></div></section></div>
 <details class="box"><summary>Recognition setup &amp; portrait alignment</summary>
 <p>Optional screen reading has no Blizzard approval or ban guarantee. With auto-detect on, hold Tab in Overwatch for a few seconds. Pulse checks the English hero name on the right. Pulse checks visible ability icons and portraits locally, and caches strong repeat matches. To correct a missed skin, use Learn portrait.</p>
@@ -34,12 +57,50 @@
 let inputs,api,R,L,H,filter='All',st={},keys=[]
 const slots=['Shift','E','Q','Melee','Primary','Alternate']
 const captions=['Ability 1','Ability 2','Ultimate','Melee','Primary fire','Alternate fire']
-function switchTab(bind){
- $('lighting').hidden=bind;$('bindings').hidden=!bind;$('play').hidden=bind
- $('bindtab').classList.toggle('active',bind);$('lighttab').classList.toggle('active',!bind)
+function switchTab(tab){
+ for(let [key,id] of [['light','lighting'],['bind','bindings'],['profile','profiles']]){
+ $(id).hidden=tab!==key
+ $(key+'tab').classList.toggle('active',tab===key)}
+ $('play').hidden=tab!=='light'
+ if(tab==='profile'&&st.preview)api.act('preview',false)
 }
-$('bindtab').onclick=()=>switchTab(true)
-$('lighttab').onclick=()=>switchTab(false)
+for(let key of ['light','bind','profile'])$(key+'tab').onclick=()=>switchTab(key)
+$('editProfile').onclick=()=>switchTab('profile')
+const flags=['react','melee','primary','alternate'],ranges=['brightness','speed','vivid']
+function drawProfile(){
+ const o=R[H].settings,mode=o.static?'steady':o.idle?'minimal':'motion'
+ $('profileName').textContent=H+' profile'
+ for(let id of ['steady','minimal','motion']){
+ $(id).classList.toggle('active',id===mode);$(id).setAttribute('aria-pressed',String(id===mode))}
+ $('summary').textContent=$(mode).firstChild.textContent+' / '+o.brightness+'% brightness / '+flags.filter(k=>o[k]).length+' effects enabled'
+ for(let k of flags)$(k).checked=o[k]
+ for(let k of ranges){$(k).value=o[k];$(k[0]+'v').textContent=o[k]+'%'}
+}
+let queue=Promise.resolve()
+function changeProfile(changes){
+ const h=H
+ $('savedProfile').textContent='Saving...'
+ queue=queue.then(async()=>{
+ const options=await api.profile(h,changes)
+ R[h].settings=options
+ if(H===h){drawProfile();$('savedProfile').textContent='Saved for '+h}
+ }).catch(()=>{if(H===h){drawProfile();$('savedProfile').textContent='Save failed. Please try again.'}})
+ return queue
+}
+$('steady').onclick=()=>changeProfile({static:true,idle:false})
+$('minimal').onclick=()=>changeProfile({static:false,idle:true})
+$('motion').onclick=()=>changeProfile({static:false,idle:false})
+$('quiet').onclick=()=>changeProfile({react:false,melee:false,primary:false,alternate:false})
+$('defaults').onclick=()=>confirmChange('Reset '+H+' settings?', 'Your palette, keybinds and recognition data stay unchanged.',()=>changeProfile(null))
+$('copyProfile').onclick=()=>{
+ const src=$('fromHero').value
+ confirmChange('Copy from '+src+' to '+H+'?', 'Replace lighting mode, effect switches and sliders only.',()=>changeProfile({...R[src].settings}))
+}
+for(let k of flags)$(k).onchange=()=>changeProfile({[k]:$(k).checked})
+for(let k of ranges){
+ $(k).oninput=()=>$(k[0]+'v').textContent=$(k).value+'%'
+ $(k).onchange=()=>changeProfile({[k]:+$(k).value})
+}
 function confirmChange(q,detail,fn){
  $('question').textContent=q;$('explain').textContent=detail
  $('approve').onclick=()=>{$('bindingdialog').close();fn()}
@@ -111,6 +172,10 @@ function render(){
 function choose(h){
  if(H!==h&&$('bindingdialog').open)$('bindingdialog').close()
  H=h;let o=R[h];
+ drawProfile();$('savedProfile').textContent=''
+ $('fromHero').replaceChildren()
+ for(let n of Object.keys(R).sort())if(n!==h)$('fromHero').add(new Option(n,n))
+
  $('base').value=o.base
  $('hint').textContent='Left Alt marks perk selection. Click other keys to change highlights. Use Keybinds to edit keyboard and mouse triggers.'
  for(let btn of document.querySelectorAll('[data-test]')){
@@ -154,22 +219,13 @@ window.addEventListener('pywebviewready',async()=>{
  b.disabled=k==='F'||k==='Alt';b.onclick=()=>edit('keys',k);$('board').append(b);keys.push(b)}
  choose(p.hero)
  for(let b of document.querySelectorAll('[data-test]'))b.onclick=()=>api.act('trigger',b.dataset.test)
- for(let id of ['brightness','speed','vivid']){
- let el=$(id);el.value=p[id];el.oninput=()=>$(id[0]+'v').textContent=el.value+'%';el.oninput()
- el.onchange=()=>api.act(id,+el.value)}
  $('backend').value=p.backend;$('iso').checked=p.iso
  $('backend').onchange=()=>api.act('backend',$('backend').value)
  $('iso').onchange=()=>api.act('iso',$('iso').checked)
- $('idle').checked=p.idle
- for(let id of ['primary','alternate','melee']){$(id).checked=p[id];$(id).onchange=()=>api.act(id,$(id).checked)}
  for(let btn of document.querySelectorAll('[data-fire]'))btn.onclick=()=>api.act('trigger',btn.dataset.fire)
  $('harmonize').onclick=()=>edit('harmonize')
- $('static').checked=p.static;$('react').checked=p.react
- $('idlewrap').hidden=p.static
- $('static').onchange=()=>{$('idlewrap').hidden=$('static').checked;api.act('static',$('static').checked)}
- $('react').onchange=()=>api.act('react',$('react').checked)
  $('base').onchange=()=>edit('base',$('base').value)
- for(let id of ['auto','idle'])$(id).onchange=()=>api.act(id,$(id).checked)
+ for(let id of ['auto'])$(id).onchange=()=>api.act(id,$(id).checked)
  $('connect').onclick=()=>api.act('connect',!st.connected)
  $('play').onclick=()=>api.act('preview',!st.preview)
  $('learn').onclick=()=>api.act('learn',!st.learning)

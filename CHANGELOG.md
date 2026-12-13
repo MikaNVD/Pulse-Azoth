@@ -1,5 +1,11 @@
 # Release history
 
+## 1.7 (unreleased)
+
+- Add a Profiles tab with per-hero lighting modes, brightness, speed, vibrance and input effects.
+- Copy settings between heroes or reset the selected hero without changing keybinds or palettes.
+- Carry forward existing settings on upgrade and stop stale effects when switching heroes.
+
 ## 1.6.0
 
 - Mark left Alt as the perk key on all 55 profiles, including existing installations.
