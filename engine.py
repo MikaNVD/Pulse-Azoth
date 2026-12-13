@@ -77,33 +77,41 @@ for j,row in enumerate(rows):
         pos+=w
 
 durations={'Q':2.4,'Shift':.95,'E':1.35}
-def frame(name,cfg,t,level,pressed='',age=99,vivid=100):
+import kit
+kit.configure(heroes)
+def frame(name,cfg,t,level,pressed='',age=99,vivid=100,static=False):
     colors=[bytes.fromhex(c[1:]) for c in cfg['colors']]
     out=[]
     action=pressed in durations and 0<=age<durations[pressed]
+    base=bytes.fromhex(cfg['base'][1:])
     if action:
+        if cfg['swap'] and pressed!='Q':pressed='E' if pressed=='Shift' else 'Shift'
+        label,m,n=cfg['kit'][pressed]
         u=age/durations[pressed]
-        level=max(level,min(1,(1-u)*5))
+        envelope=min(1,(1-u)*7)
     for k,_,_,_,_,x,y,r,a in layout:
-        f=fields[name](x,y,r,a,t+(age*.7 if action else 0))
-        mix=max(0,min(1,.5+1.7*f))
-        power=level*(.32+.68*min(1,abs(f)*1.23))
-        if k in cfg['keys']:
-            power=max(power,1-.24*level)
-            if level<.3:mix=0 if k in ('W','A','S','D','Space') else 1
-        edge=0
+        f=fields[name](x,y,r,a,t)
+        if static:
+            rgb=colors[1] if k in order_keys and k in cfg['keys'] else colors[0] if k in kit.movement and k in cfg['keys'] else base
+        else:
+            mix=max(0,min(1,.5+1.7*f))
+            power=level*(.32+.68*min(1,abs(f)*1.23))
+            if k in cfg['keys']:
+                power=max(power,1-.24*level)
+                if level<.3:mix=0 if k in kit.movement else 1
+            rgb=[((1-mix)*v+mix*w)*power for v,w in zip(*colors)]
+            peak=max(rgb) or 1
+            rgb=[(v/peak)**(1+.45*vivid/100)*(peak+(255*power-peak)*vivid/100) for v in rgb]
         if action:
-            if pressed=='Shift':d=x+8-18*u
-            elif pressed=='E':d=hypot(x+4,y+.5)-13*u
-            else:d=(r-20*u+.6*f+4.5)%9-4.5
-            edge=exp(-(d/1.35)**2)*min(1,(1-u)*6)
-            mix=mix*(1-edge)+edge*(0 if pressed=='Shift' else 1)
-            power=max(power,edge)
-        rgb=[(1-mix)*a0+mix*a1 for a0,a1 in zip(*colors)]
-        peak=max(rgb) or 1
-        gain=1+(255/peak-1)*vivid/100
-        out.append([round(min(255,power*((v/peak)**(1+.45*vivid/100)*peak*gain*(1-.18*edge)+255*.18*edge))) for v in rgb])
+            edge=max(0,min(1,kit.mask(m,n,u,x,y,r,a)))
+            texture=max(0,min(1,.5+.55*f))
+            light=0 if m=='blackout' and r<10*u-1 else .09+.24*texture
+            trail=[light*(v*texture+w*(1-texture)) for v,w in zip(*colors)]
+            target=[min(255,(1-edge)*c+edge*(.86*w+.14*v+36*edge**4)) for c,v,w in zip(trail,*colors)]
+            rgb=[(1-envelope)*v+envelope*w for v,w in zip(rgb,target)]
+        out.append([round(max(0,min(255,v))) for v in rgb])
     return out
+order_keys={'Shift','E','Q','R'}
 def norm(s):
     return ''.join(c for c in unicodedata.normalize('NFKD',s.upper()) if c.isascii() and c.isalnum())
 names={norm(h):h for h in heroes}

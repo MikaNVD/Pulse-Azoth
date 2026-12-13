@@ -14,12 +14,16 @@ stop=threading.Event()
 cfg=copy.deepcopy(heroes)
 samples={}
 regions={}
-prefs=dict(hero='Winston',brightness=100,speed=100,idle=True,crop=[5.35,88.6,14.4],vivid=100)
+prefs=dict(hero='Winston',brightness=100,speed=100,idle=True,crop=[5.35,88.6,14.4],vivid=100,static=False,react=True)
 if path.exists():
     saved=json.loads(path.read_text())
     prefs.update(saved['prefs'])
     for h,v in saved['profiles'].items():
-        if h in cfg:cfg[h].update(colors=v['colors'],keys=v['keys'])
+        if h in cfg:
+            for field in ('colors','keys','base','mouse','swap'):
+                if field in v:cfg[h][field]=v[field]
+            if 'base' not in v:
+                cfg[h]['keys']=[k for k in cfg[h]['keys'] if k!='F' and (k!='R' or h not in kit.no_reload) and (k!='E' or h not in ('Bastion','Venture'))]
     samples={k:np.array(v) for k,v in saved['samples'].items() if k in heroes}
     regions=saved.get('regions',{h:[7,85,6] for h in samples})
     if 'regions' not in saved:prefs['crop']=[5.35,88.6,14.4]
@@ -54,19 +58,25 @@ def down(key):
 def trigger(k):
     global pulse
     if k in durations:pulse=(k,now())
+def collect(active,prev,h):
+    result=[]
+    for k in ('Q','Shift','E','M4','M5'):
+        if k not in active-prev:continue
+        v=cfg[h]['mouse'][int(k[1])-4] if k.startswith('M') else k
+        if v in durations and v not in result:result.append(v)
+    return result
 def controls():
     prev=set()
-    keys={'Q':81,'Shift':16,'E':69}
-    while not stop.wait(.012):
+    keys={'Q':81,'Shift':16,'E':69,'M4':5,'M5':6}
+    while not stop.wait(.008):
         try:
             if not game():
                 prev=set()
                 continue
             active={k for k,v in keys.items() if down(v)}
-            for k in keys:
-                if k in active-prev:
-                    trigger(k)
-                    break
+            hits=collect(active,prev,prefs['hero'])
+            if hits and prefs['react']:
+                if hits[0]!=pulse[0] or now()-pulse[1]>.075:trigger(hits[0])
             prev=active
         except Exception as e:
             state['scan']='Key input error: '+str(e)[:75]
@@ -229,7 +239,7 @@ def run():
                 level=1 if state['preview'] or not prefs['idle'] or tick<until else 0
                 h=prefs['hero']
                 k,stamp=pulse
-                rgb=frame(h,cfg[h],t,level,k,tick-stamp,prefs['vivid'])
+                rgb=frame(h,cfg[h],t,level,k,tick-stamp,prefs['vivid'],prefs['static'] and not state['preview'])
                 output=[[round(v*prefs['brightness']/100) for v in c] for c in rgb]
                 if device:
                     device.write(output)
@@ -278,10 +288,15 @@ class Api:
                 regions.pop(h,None)
                 state['thumb']=''
             elif key=='crop' and len(v)==3:prefs[key]=[max(1,min(m,float(a))) for m,a in zip((25,99,15),v)]
-            elif key=='idle':prefs[key]=bool(v)
+            elif key in ('idle','static','react'):
+                prefs[key]=bool(v)
+                if key=='static':state['preview']=False
+            elif key=='swap':cfg[h]['swap']=bool(v)
+            elif key=='mouse' and len(v)==2 and all(k in ('Shift','E','Q','Off') for k in v):cfg[h]['mouse']=v
+            elif key=='base' and re.fullmatch('#[0-9a-fA-F]{6}',v):cfg[h]['base']=v
             elif key in ('brightness','speed'):prefs[key]=max(1,min(100 if key=='brightness' else 200,int(v)))
             elif key=='reset':cfg[h]=copy.deepcopy(heroes[h])
-            elif key=='keys' and v in rows_joined:
+            elif key=='keys' and v in rows_joined and v!='F':
                 keys=cfg[h]['keys']
                 if v in keys:keys.remove(v)
                 else:keys.append(v)
@@ -294,7 +309,7 @@ rows_joined={x[0] for x in layout}
 if __name__=='__main__':
     try:ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
     except Exception:pass
-    window=webview.create_window('Pulse  /  ROG Azoth 1.2',html=Path('ui.html').read_text(encoding='utf8'),js_api=Api(),width=1150,height=800,min_size=(920,620),background_color='#101217')
+    window=webview.create_window('Pulse  /  ROG Azoth 1.3',html=Path('ui.html').read_text(encoding='utf8'),js_api=Api(),width=1150,height=800,min_size=(920,620),background_color='#101217')
     threads=[threading.Thread(target=f,daemon=True) for f in (run,controls,detect)]
     for thread in threads:thread.start()
     try:webview.start(gui='edgechromium')
