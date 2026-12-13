@@ -17,3 +17,11 @@ assert match(v,dict(A=v,B=v))[0] is None
 assert feature(Image.new('RGB',(60,60))) is None
 assert read_name([(None,'ANA',.9),(None,'MEI',.9)]) is None
 print('55 profiles passed, including unique motion, idle masks, name lookup and synthetic portrait tests')
+
+# Confirm the physical left Alt position in both resting modes, including profile resets.
+alt=next(i for i,row in enumerate(layout) if row[0]=='Alt')
+for name,c in heroes.items():
+    assert 'Alt' in c['keys'] and 'F' not in c['keys']
+    assert frame(name,c,0,0,static=True)[alt]==list(bytes.fromhex(c['colors'][1][1:]))
+    assert max(frame(name,c,0,0)[alt])>0
+print('Perk indicator verified on all heroes')

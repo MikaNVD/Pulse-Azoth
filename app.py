@@ -44,6 +44,8 @@ def defaults(o):
     if o['swap']:keys['Shift'],keys['E']=keys['E'],keys['Shift']
     return keys
 for o in cfg.values():
+    # Alt represents perk selection, independent of a hero's custom ability triggers.
+    if 'Alt' not in o['keys']:o['keys'].append('Alt')
     o.setdefault('bindings',defaults(o))
     o['swap']=False
 def assign(h,bindings):
@@ -53,7 +55,7 @@ def assign(h,bindings):
     o=cfg[h]
     def physical(d):return {k for a in ('Shift','E','Q','Melee') for k in d[a] if inputs[k]>6 and k!='F'}
     old,new=physical(o['bindings']),physical(bindings)
-    o['keys']=[k for k in o['keys'] if k not in old-new]+sorted(new-old-set(o['keys']))
+    o['keys']=[k for k in o['keys'] if k=='Alt' or k not in old-new]+sorted(new-old-set(o['keys']))
     o['bindings']=copy.deepcopy(bindings)
 def save():
     with lock:
@@ -360,7 +362,7 @@ class Api:
                 cfg[h]=copy.deepcopy(heroes[h])
                 cfg[h]['bindings']=defaults(heroes[h])
                 assign(h,prior)
-            elif key=='keys' and v in rows_joined and v!='F':
+            elif key=='keys' and v in rows_joined and v not in ('F','Alt'):
                 keys=cfg[h]['keys']
                 if v in keys:keys.remove(v)
                 else:keys.append(v)

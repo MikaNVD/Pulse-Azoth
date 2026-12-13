@@ -110,7 +110,7 @@ function choose(h){
  if(H!==h&&$('bindingdialog').open)$('bindingdialog').close()
  H=h;let o=R[h];
  $('base').value=o.base
- $('hint').textContent='Click keys to change highlights. Use Keybinds to edit keyboard and mouse triggers.'
+ $('hint').textContent='Left Alt marks perk selection. Click other keys to change highlights. Use Keybinds to edit keyboard and mouse triggers.'
  for(let btn of document.querySelectorAll('[data-test]')){
    let k=btn.dataset.test
    btn.textContent=o.kit[k][0]+' / '+(o.bindings[k][0]||'Unbound')
@@ -149,7 +149,7 @@ window.addEventListener('pywebviewready',async()=>{
  $('search').oninput=render
  for(let [k,s,x,y,w] of L){
  let b=document.createElement('button');b.className='key';b.textContent=k;b.style.cssText='left:'+x/16*100+'%;top:'+y/6*100+'%;width:'+w/16*100+'%;height:16.5%'
- b.disabled=k==='F';b.onclick=()=>edit('keys',k);$('board').append(b);keys.push(b)}
+ b.disabled=k==='F'||k==='Alt';b.onclick=()=>edit('keys',k);$('board').append(b);keys.push(b)}
  choose(p.hero)
  for(let b of document.querySelectorAll('[data-test]'))b.onclick=()=>api.act('trigger',b.dataset.test)
  for(let id of ['brightness','speed','vivid']){

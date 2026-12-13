@@ -84,7 +84,7 @@ def frame(name,cfg,t,level,pressed='',age=99,vivid=100,static=False):
     out=[]
     action=pressed in durations and 0<=age<durations[pressed]
     if 'bindings' in cfg:
-        highlights={k for a0 in ('Q','Shift','E') for k in cfg['bindings'][a0]}|{'R'}
+        highlights={k for a0 in ('Q','Shift','E') for k in cfg['bindings'][a0]}|{'R','Alt'}
     else:highlights=order_keys
     base=bytes.fromhex(cfg['base'][1:])
     if action:
@@ -137,7 +137,7 @@ def frame(name,cfg,t,level,pressed='',age=99,vivid=100,static=False):
             rgb=[(1-envelope)*v+envelope*w for v,w in zip(rgb,target)]
         out.append([round(max(0,min(255,v))) for v in rgb])
     return out
-order_keys={'Shift','E','Q','R'}
+order_keys={'Alt','Shift','E','Q','R'}
 def norm(s):
     return ''.join(c for c in unicodedata.normalize('NFKD',s.upper()) if c.isascii() and c.isalnum())
 names={norm(h):h for h in heroes}

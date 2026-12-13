@@ -62,6 +62,7 @@ no_reload={'D.Mon','D.Va','Doomfist','Orisa','Reinhardt','Sigma','Hanzo','Vendet
 def configure(heroes):
     for (name,o),row in zip(heroes.items(),DATA.splitlines(),strict=True):
         o['kit']={}
+        o['keys'].append('Alt')
         for key,entry in zip(order,row.split(),strict=True):
             label,pattern=entry.split(':')
             family,n=re.fullmatch(r'([a-z]+)([0-9]+)',pattern).groups()
